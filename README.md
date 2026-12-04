@@ -10,7 +10,7 @@ Only the foundation exists. The service answers `GET /health` and has the data s
 
 ## Stack
 
-TypeScript (strict) on Node 24, NestJS with the Fastify adapter, Prisma with PostgreSQL, Jest, ESLint, Prettier, dependency-cruiser. Why these: [ADR 0001](docs/adr/0001-nestjs-fastify-prisma.md).
+TypeScript (strict) on Node 24, NestJS with the Fastify adapter, Prisma with PostgreSQL, Jest, ESLint, Prettier, dependency-cruiser. Why these: [ADR 0001](docs/adr/0001-nestjs-fastify.md) (NestJS on Fastify) and [ADR 0002](docs/adr/0002-prisma.md) (Prisma).
 
 ## Run
 

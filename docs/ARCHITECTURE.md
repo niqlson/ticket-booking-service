@@ -117,4 +117,5 @@ The user is always the `X-User-Id` value. A seat is **free** when it has no book
 
 ## Decisions
 
-- [ADR 0001: NestJS on Fastify with Prisma](adr/0001-nestjs-fastify-prisma.md)
+- [ADR 0001: NestJS with the Fastify adapter](adr/0001-nestjs-fastify.md)
+- [ADR 0002: Prisma for data access](adr/0002-prisma.md)
