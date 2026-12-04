@@ -16,7 +16,7 @@ Same F1–F5 as [Lab 1](../lab-1/spec.md); `X-User-Id` is required on every endp
 - **Hold:** one transaction: lock the seat row (`SELECT … FOR UPDATE`), set this seat's expired `HELD` rows to `EXPIRED`, return the caller's own active hold if there is one, else insert `HELD` with `expiresAt = now + HOLD_TTL_SECONDS` (default 300). Confirm and cancel are one conditional `UPDATE` each. Seat map: constant number of queries (seats, then active bookings by `seat_id IN`).
 - **Safety net:** partial unique index on `bookings(seat_id)` where `status IN ('HELD','CONFIRMED')`, declared in `schema.prisma` (Prisma `partialIndexes` preview, see ADR 0002), shipped in a committed migration.
 - **Idempotency (no new table or column):** re-holding your own active hold, re-confirming your `CONFIRMED` booking, re-cancelling your `CANCELLED` booking all return `200` with the existing booking.
-- **Failures:** the transaction is retried up to 3 times with backoff on `40001` and `40P01`; an unreachable or timed-out DB gives `503` with no retry. `PrismaService` runs `SELECT now()` on bootstrap and the process exits on failure. `/health` still never touches the DB.
+- **Failures:** the transaction is retried up to 3 times with backoff on `40001` and `40P01`; an unreachable or timed-out DB gives `503` with no retry. `PrismaService` runs `SELECT now()` on bootstrap and the process exits on failure, so the real app never runs without a DB. `/health` never queries the DB; only the smoke test boots the app without one, with a stub `PrismaService`.
 - **Environment:** `docker-compose.yml` with Postgres 17 on host port `55432`; `prisma db seed` loads the fixture; DB tests create and drop a throwaway database per run.
 
 ## Acceptance criteria
@@ -27,7 +27,7 @@ Same F1–F5 as [Lab 1](../lab-1/spec.md); `X-User-Id` is required on every endp
 - [ ] **AC5** Idempotent repeats (hold, confirm, cancel) return `200` with the same booking and change no row beyond the first call.
 - [ ] **AC6** Every log line of a request, including DB operation lines, has that request's `processId`; two concurrent requests never share one; the response has `X-Request-Id`.
 - [ ] **AC7** One exception filter maps all errors; `grep` finds no `try`/`catch` in controllers or services.
-- [ ] **AC8** DB down at startup: the process exits non-zero with the failure logged. DB lost mid-request: `503 DB_UNAVAILABLE`. A fake throwing `40001` twice then succeeding is retried; `/health` is `200` without a DB.
+- [ ] **AC8** DB down at startup: the process exits non-zero with the failure logged. DB lost mid-request: `503 DB_UNAVAILABLE`. A fake throwing `40001` twice then succeeding is retried. The smoke test (stub `PrismaService`, no DB) still gets `/health` `200`.
 - [ ] **AC9** `GET /events/:id/seats` runs the same number of queries for 10 and for 200 seats (counted from the DB log lines).
 - [ ] **AC10** A test runs dependency-cruiser on fixture files that break the rules (controller → repository, Prisma in a service, cross-module repository import); each rule fires. `module-boundary` covers every folder under `src/`, not a hard-coded list.
 - [ ] **AC11** `npm run check` exits 0 with no database; `docker compose up -d`, then `npm run test:db`, exits 0.
