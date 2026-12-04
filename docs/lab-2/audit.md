@@ -1,6 +1,6 @@
 # Lab 2 audit
 
-Three things: the top-3 shortcuts or edge cases, the N+1 on the seat map, and what the service does when the database fails. Findings are as found at commit `80167f4`. The three shortcuts were chosen by the author.
+Three things: the top-3 shortcuts or edge cases, the N+1 on the seat map, and what the service does when the database fails. Findings are as found at commit `80167f4`. The three shortcuts were chosen by the author, who also decided on each.
 
 ## Method
 
@@ -18,7 +18,7 @@ Three things: the top-3 shortcuts or edge cases, the N+1 on the seat map, and wh
 - **Evidence:** a probe file `src/infra/prisma/probe.ts` with `new PrismaClient({ adapter: new PrismaPg({ connectionString }) })` gives `no dependency violations found` and passes lint. The same file in `src/events/` is reported twice as `prisma-only-in-repositories`, so the gap is `infra/prisma` itself, repositories, tests and scripts. Today six places build a client or adapter, all through `createPgAdapter`: `PrismaService`, `seed.ts`, `pg-adapter.ts` and three test files.
 - **Why it matters:** Prisma's pg adapter assumes a UTC session. A client built without `timezone=UTC` in a database or server with another zone reads and writes every time shifted by the offset: in this project a `Date` came back 8 hours off with a Los Angeles database, and `now()` values were 28,800,005 ms off ([`06-timestamptz.md`](../../ai/lab-2/06-timestamptz.md)). That moves `expiresAt` and so decides whether a seat is free. The `time-zone` tests check `PrismaService` only, so a new client would not be tested.
 - **Options:** (a) an ESLint `no-restricted-imports` or `no-restricted-syntax` rule for `@prisma/adapter-pg` and `new PrismaPg` everywhere except `pg-adapter.ts`; (b) keep the rule in the coding standards and rely on review; (c) have a test fail if a client's session zone is not UTC.
-- **Decision (author):** none recorded yet.
+- **Decision (author):** accepted. The dependency rules already keep Prisma out of the rest of `src/`, so only the database infra folder can create a client without `createPgAdapter`. (The probe shows the gap is a little wider: repositories and tests are outside that rule's reach as well. Nothing changed.)
 
 ### 2. Lazy expiry: a `HELD` row stays `HELD` after `expiresAt` until something touches it
 
@@ -26,7 +26,7 @@ Three things: the top-3 shortcuts or edge cases, the N+1 on the seat map, and wh
 - **Why it is there:** the spec has no background sweeper (non-goal) and availability is computed from `expiresAt` on read. The hold transaction expires the seat's old rows before it inserts, which is what keeps the partial unique index correct ([ADR 0004](../adr/0004-preventing-double-booking.md)).
 - **Cost:** anything that reads the table directly (a report, a script, another service, a person in `psql`) sees stale statuses and counts expired holds as held. Only the API applies the rule "`HELD` and `expiresAt` in the past means free".
 - **Options:** (a) accept and document it (done here); (b) a sweeper job that sets `EXPIRED` (a later lab); (c) a database view that computes the status.
-- **Decision (author):** none recorded yet.
+- **Decision (author):** accepted. The app is correct because it reads `expiresAt`; only raw SQL sees the old statuses, and a background sweeper is out of scope. Nothing changed.
 
 ### 3. `prisma migrate diff` wants to drop and recreate the partial index
 
@@ -34,7 +34,7 @@ Three things: the top-3 shortcuts or edge cases, the N+1 on the seat map, and wh
 - **Why it is there:** the index is declared with the `partialIndexes` preview feature (ADR 0002, ADR 0004).
 - **Cost:** every future `prisma migrate dev` generates a migration that drops the index that guarantees no double booking and recreates it. Applied unread, it leaves a window with only the row lock; a migration run on a table with data also takes a lock while the index is rebuilt.
 - **Options:** (a) review each generated migration and delete that pair (what was done for `timestamptz`, where the migration was written by hand); (b) a check in `npm run check` that fails if a migration drops `bookings_active_seat_key`; (c) wait for a Prisma release that compares predicates after normalizing.
-- **Decision (author):** none recorded yet.
+- **Decision (author):** accepted. The committed migrations are fine; the extra drop and recreate lines appear only when a new migration is generated, and they are easy to delete by hand. Nothing changed.
 
 ## N+1 on the seat map
 

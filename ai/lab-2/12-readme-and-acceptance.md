@@ -37,4 +37,22 @@ Evidence per criterion (all in the repository):
 Left as it is: the three "Decision (author)" lines in the audit, and `DEFENSE.md`, which is yours. The development database now holds one `CANCELLED` booking from the manual run.
 
 ## My feedback (verbatim)
-(none yet)
+> You can tick ac7, just change the wording so infra and repositories can catch errors if they only log or translate them and throw them again.
+
+| # | What was wrong (against which spec item) | Fix | Commit |
+| - | ---------------------------------------- | --- | ------ |
+| 1 | AC7 forbade `try`/`catch` in anything named `*.service.ts`, which caught `PrismaService` (infra) | Spec first: infra and repositories may catch an error to log, translate or retry it, and otherwise rethrow it; AC7 ticked | `5fcd146` |
+
+Check of the new wording against every `try`/`catch` in `src/` (`grep -rnE "\\b(try|catch)\\b" src`):
+
+| Place | What it does | Fits AC7 |
+| --- | --- | --- |
+| controllers, services, pipes, guards | no `try`/`catch` | yes |
+| `prisma.service.ts` (query extension) | logs the failure, then throws `DbUnavailableError` or the same error | yes (log, translate) |
+| `prisma-bookings.repository.ts` (`insertHeld`) | translates the unique violation to `SeatTakenError`, else rethrows | yes (translate) |
+| `retry.ts` | catches a retryable error and runs the transaction again; any other error, and the last one, is rethrown | yes, but only because I added "retry" to your wording: with "log or translate" alone it would not fit, since it swallows the error while it retries |
+| `main.ts` (`bootstrap().catch`) | logs `startup failed` and exits with 1 | entry point, not infra or a repository: it ends the process instead of rethrowing |
+| `seed.ts` | `try`/`finally` only, no `catch` | yes |
+| `all-exceptions.filter.ts` | the `catch(exception)` method of the one filter, not a `catch` block | yes |
+
+Please confirm the word "retry" and the `main.ts` exception.

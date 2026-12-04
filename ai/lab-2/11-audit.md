@@ -32,4 +32,10 @@ Things to confirm at review:
 - Two cells of the failure table are my reading of the code and not tested: a lock wait that reaches the statement timeout, and a wrong password mid-request.
 
 ## My feedback (verbatim)
-(none yet)
+> Audit decisions:
+>
+> 1. Accepted, dependency rules already block prisma outside src/infra/prisma/, so only the database infra folder itself can mess this up.
+> 2. Accepted, the app still works fine using expiresAt, only raw sql queries see old statuses, and a background sweeper is out of scope anyway.
+> 3. Accepted, current migrations are fine and the extra drop/recreate lines only pop up when generating new ones, easy enough to delete by hand.
+
+All three are recorded under "Decision (author)" in the audit; nothing in the code changed. One point of accuracy: item 1 says only the infra folder can create a client, but my probe showed that repositories and tests are outside the rule's reach as well (the rule allows `*.repository.ts` to import Prisma). I added that as a note in the audit and did not change your decision.
