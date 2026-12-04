@@ -13,7 +13,7 @@ F1–F5 from [Lab 1](../lab-1/spec.md); `X-User-Id` required everywhere. Confirm
 - **Logging:** pino JSON lines; a mixin adds `processId` and `userId` to every line, Nest's logs included. A Prisma client extension logs each DB operation and outcome.
 - **Errors:** one global exception filter; services throw typed domain errors. Body `{"error":{"code","message"},"processId"}`: `400`, `401 USER_REQUIRED`, `403 NOT_OWNER`, `404`, `409 SEAT_TAKEN | INVALID_STATE | HOLD_EXPIRED`, `503 DB_UNAVAILABLE`, `500`.
 - **Hold:** one transaction: lock the seat row (`SELECT … FOR UPDATE`), expire the seat's old `HELD` rows, return the caller's own active hold if any, else insert `HELD` with `expiresAt = now + HOLD_TTL_SECONDS` (default 300). Confirm and cancel are one conditional `UPDATE` each.
-- **Time:** every time column is `timestamptz`, so expiry does not depend on the database or process time zone.
+- **Time:** every time column is `timestamptz`, and application connections set the session zone to UTC (the Prisma pg adapter reads and writes times as UTC), so expiry does not depend on the database or process time zone.
 - **Safety net:** partial unique index on `bookings(seat_id)` where `status IN ('HELD','CONFIRMED')`, declared in `schema.prisma` (`partialIndexes` preview, ADR 0002), in a committed migration. A violation (`23505`) becomes `SeatTaken`, mapped to `409`, not retried.
 - **Failures:** the transaction is retried 3 times on `40001` and `40P01`; an unreachable or timed-out DB gives `503`, no retry. `PrismaService` runs `SELECT now()` on bootstrap; the process exits on failure. `/health` never queries it; only the smoke test boots without a DB, with a stub `PrismaService`.
 - **Environment:** `docker-compose.yml` (Postgres 17, host port `55432`); `prisma db seed` loads the fixture; DB tests use a throwaway database with a non-UTC time zone, run under a non-UTC `TZ`.
@@ -32,7 +32,7 @@ F1–F5 from [Lab 1](../lab-1/spec.md); `X-User-Id` required everywhere. Confirm
 - [ ] **AC11** `npm run check` exits 0 with no database; `npm run test:db` exits 0 after `docker compose up -d`.
 - [ ] **AC12** ADRs for PostgreSQL, context passing and double-booking prevention; `ARCHITECTURE.md` and `README.md` updated; `docs/lab-2/audit.md`: top-3 shortcuts or edge cases, the N+1 (where, fix, query counts), behavior on failures.
 - [ ] **AC13** A real unique violation on the partial index becomes `409 SEAT_TAKEN` with no test-only lock bypass in production code: a `test:db` test calls the repository insert directly on a seat with an active booking and expects `SeatTaken`; a unit test with a fake repository throwing it asserts `409` from `POST /bookings`.
-- [ ] **AC14** All time columns are `timestamptz`. With a non-UTC database zone and `TZ`, an instant written from a JS `Date` reads back identically, and a `now()` default is within seconds of the real time (`npm run test:db`).
+- [ ] **AC14** All time columns are `timestamptz`. With a non-UTC database zone and `TZ`, application sessions run in UTC, an instant written from a JS `Date` reads back identically, a `now()` default is within seconds of the real time, and `expires_at > now()` gives the same answer in every session zone (`npm run test:db`).
 
 ## Non-goals
 Authentication, a background expiry sweeper, creating events or seats through the API, pagination, CI (later labs).
