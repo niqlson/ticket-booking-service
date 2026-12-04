@@ -30,7 +30,7 @@ F1–F5 are designed here (data model, state updates in `docs/ARCHITECTURE.md`) 
 - [ ] **AC2** The app starts on the Fastify adapter and `GET /health` returns `200` with body `{"status":"ok"}`; a Jest smoke test asserts this and runs in `npm run check`.
 - [ ] **AC3** `prisma/schema.prisma` defines exactly three models `Event`, `Seat`, `Booking` with the fields and status enum above; `npx prisma validate` passes.
 - [ ] **AC4** After `npm ci`, `git config core.hooksPath` prints `.githooks`; a commit containing a lint or format error is rejected by pre-commit; pre-push runs tests and build and blocks on failure.
-- [ ] **AC5** dependency-cruiser fails `npm run check` when `domain` imports a framework package or when one module imports another module's non-public files.
+- [ ] **AC5** dependency-cruiser is configured with the layer and module rules from Design and runs as part of `npm run check`.
 - [ ] **AC6** `docs/ARCHITECTURE.md` has: overview, modules table, Mermaid interaction diagram, principles with how they are enforced, Mermaid ER diagram matching `schema.prisma`, state updates for F1–F5, links to ADRs.
 - [ ] **AC7** `docs/adr/0001-nestjs-fastify-prisma.md` follows MADR and lists only the options actually considered: Nest+Express, Nest+Fastify, plain Fastify; Prisma, TypeORM, Drizzle, raw SQL.
 - [ ] **AC8** `docs/standards/` contains the five files listed in Design.
@@ -40,4 +40,5 @@ F1–F5 are designed here (data model, state updates in `docs/ARCHITECTURE.md`) 
 ## Non-goals
 - Event, seat and booking endpoints; hold/confirm/cancel/expiry logic; enforcing the no-double-booking invariant (later labs).
 - Hold duration value (configurable, set in the booking lab).
+- Proving that the dependency-cruiser boundary rules fail on a violation; Lab 1 modules are empty (Lab 2).
 - Real authentication, CI pipeline, docker-compose, a running database and migrations (later labs).
