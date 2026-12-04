@@ -47,9 +47,11 @@ module.exports = {
     {
       name: 'repository-not-upward',
       severity: 'error',
-      comment: 'Layering: a repository must not call services or controllers.',
+      comment:
+        'Layering: a repository must not call services or controllers. ' +
+        'infra/ is excluded: PrismaService is infrastructure, not a service layer.',
       from: { path: '\\.repository\\.ts$' },
-      to: { path: '\\.(service|controller)\\.ts$' },
+      to: { path: '\\.(service|controller)\\.ts$', pathNot: '^src/infra/' },
     },
     {
       name: 'prisma-only-in-repositories',
