@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   HoldExpiredError,
   InvalidStateError,
@@ -15,6 +15,8 @@ import type { Booking, SeatAvailability } from './bookings.types.js';
 
 @Injectable()
 export class BookingsService {
+  private readonly logger = new Logger(BookingsService.name);
+
   constructor(
     private readonly events: EventsService,
     private readonly bookings: BookingsRepository,
@@ -45,8 +47,16 @@ export class BookingsService {
       now,
       expiresAt: new Date(now.getTime() + this.holdTtlMs),
     });
-    if (outcome.kind === 'created') return { booking: outcome.booking, created: true };
+    if (outcome.kind === 'created') {
+      this.logger.log({ msg: 'seat held', seatId, bookingId: outcome.booking.id });
+      return { booking: outcome.booking, created: true };
+    }
     if (outcome.booking.userId === userId && outcome.booking.status === 'HELD') {
+      this.logger.log({
+        msg: 'seat already held by the caller',
+        seatId,
+        bookingId: outcome.booking.id,
+      });
       return { booking: outcome.booking, created: false };
     }
     throw new SeatTakenError();
@@ -62,7 +72,10 @@ export class BookingsService {
     const booking = await this.loadOwn(id);
     if (booking.status === 'HELD') {
       const confirmed = await this.bookings.confirm(id, this.clock.now());
-      if (confirmed !== null) return confirmed;
+      if (confirmed !== null) {
+        this.logger.log({ msg: 'booking confirmed', bookingId: id });
+        return confirmed;
+      }
       return this.confirmOutcome(await this.loadOwn(id)); // lost a race with expiry or cancel
     }
     return this.confirmOutcome(booking);
@@ -73,7 +86,10 @@ export class BookingsService {
     const booking = await this.loadOwn(id);
     if (booking.status === 'HELD' || booking.status === 'CONFIRMED') {
       const cancelled = await this.bookings.cancel(id, this.clock.now());
-      if (cancelled !== null) return cancelled;
+      if (cancelled !== null) {
+        this.logger.log({ msg: 'booking cancelled', bookingId: id });
+        return cancelled;
+      }
       return this.cancelOutcome(await this.loadOwn(id));
     }
     return this.cancelOutcome(booking);
@@ -98,6 +114,7 @@ export class BookingsService {
     if (booking.userId !== userId) throw new NotOwnerError();
     const now = this.clock.now();
     if (booking.status === 'HELD' && booking.expiresAt <= now) {
+      this.logger.log({ msg: 'hold expired', bookingId: id });
       return (await this.bookings.expire(id, now)) ?? (await this.bookings.findById(id)) ?? booking;
     }
     return booking;

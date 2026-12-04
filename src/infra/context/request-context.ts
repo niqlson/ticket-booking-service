@@ -16,6 +16,12 @@ export function runWithRequestStore<T>(store: RequestStore, fn: () => T): T {
   return storage.run(store, fn);
 }
 
+/** The fields the logger adds to every line written while a request is being handled. */
+export function requestLogFields(): Partial<RequestStore> {
+  const store = storage.getStore();
+  return store === undefined ? {} : { processId: store.processId, userId: store.userId };
+}
+
 /**
  * Reads the request context set by the onRequest hook. Services use it instead of taking the
  * user or the process id as parameters (ADR on context passing).

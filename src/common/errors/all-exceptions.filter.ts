@@ -49,7 +49,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const { status, code, message } = describe(exception);
     if (status >= 500) {
-      this.logger.error(exception instanceof Error ? exception.stack : String(exception));
+      this.logger.error(
+        { msg: 'request failed', status, code },
+        exception instanceof Error ? exception.stack : String(exception),
+      );
+    } else {
+      this.logger.warn({ msg: 'request refused', status, code, reason: message });
     }
     host
       .switchToHttp()

@@ -11,6 +11,7 @@ import {
 } from '../src/common/errors/domain.errors.js';
 import { ContextModule } from '../src/infra/context/context.module.js';
 import { UserRequiredGuard } from '../src/infra/context/user-required.guard.js';
+import { LoggingModule } from '../src/infra/logging/logging.module.js';
 import { createTestApp } from './helpers/create-app.js';
 
 @Controller('probe')
@@ -55,7 +56,7 @@ describe('global exception filter and request context', () => {
 
   beforeAll(async () => {
     app = await createTestApp({
-      imports: [ContextModule],
+      imports: [ContextModule, LoggingModule],
       controllers: [ProbeController],
       providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
     });
