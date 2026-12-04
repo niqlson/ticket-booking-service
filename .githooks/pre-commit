@@ -1,0 +1,24 @@
+#!/bin/sh
+# Blocks a commit whose STAGED content fails formatting, lint or type checks
+# (docs/lab-1/spec.md, AC4 and AC11).
+#
+# The index is exported to a temporary directory and checked there, so unstaged edits
+# on disk cannot hide or cause a failure, and the working tree is never touched.
+# node_modules and the generated Prisma client are gitignored, so they are linked in
+# from the working tree.
+set -e
+
+root=$(git rev-parse --show-toplevel)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+git checkout-index --all --prefix="$tmp/"
+ln -s "$root/node_modules" "$tmp/node_modules"
+if [ -d "$root/src/generated" ]; then
+  ln -s "$root/src/generated" "$tmp/src/generated"
+fi
+
+cd "$tmp"
+npm run --silent format:check
+npm run --silent lint
+npm run --silent typecheck
