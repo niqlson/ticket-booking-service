@@ -1,0 +1,39 @@
+# 04 — README, architecture, ADR, standards, audit
+
+## Step goal
+Write the documentation deliverables from `docs/lab-1/spec.md`. Covers **AC6** (`docs/ARCHITECTURE.md`), **AC7** (ADR 0001), **AC8** (`docs/standards/`), **AC9** (`docs/lab-1/audit.md`) and **AC10** (`README.md`, clean repository).
+
+## My input (verbatim)
+> Yes, continue
+
+(Answering the closing question of step 03: "Should I continue with README.md, docs/ARCHITECTURE.md and the ADR?". The ADR content comes from my reasons in `01-spec.md`, round 2, answer 3.)
+
+## AI questions and my answers
+None asked. Decisions the AI made, for review:
+- **Module dependency direction:** `bookings` → `events`, never back. Seat availability is derived from bookings, so the seat-map read (F1) lives in `bookings`. This keeps the module graph acyclic under the `no-circular` rule. It is an architecture decision I made to get a coherent document; please confirm or change it.
+- **State updates (F2, F5):** the mechanism that keeps the invariant atomic (F2) and moves rows to `EXPIRED` (F5) is explicitly left to the booking lab.
+- **ADR 0001:** drivers and the reasons for rejecting TypeORM, Drizzle and raw SQL are only what I stated. The pros and cons of the other options, and the statement that Prisma's schema cannot express a partial unique index, are the AI's general knowledge and should be checked. The Fastify performance claim is recorded as "reported by benchmarks, not measured here".
+- **Standards:** derived from `CLAUDE.md` and the decisions logged in `01`–`03`; no new rules beyond them, except "a new test is run once against broken code" and "never use `--no-verify`".
+- **Audit:** `knip` was not run (`npx` of an uninstalled package was refused); declared vs imported packages were compared with dependency-cruiser JSON instead. Finding 3 is a flaw in a rule the AI wrote in step 03.
+- **README** does not link `docs/lab-1/DEFENSE.md`: it is yours and does not exist yet.
+
+## AI result
+Commits, in order, each passing `npm run check`:
+- `9166d9d` `docs: add Lab 1 engineering standards` (`docs/standards/*`, 5 files)
+- `c2e1c69` `docs: add Lab 1 structure and dependency audit` (`docs/lab-1/audit.md`)
+- `98b88f8` `docs(adr): add ADR 0001 NestJS on Fastify with Prisma`
+- `3ac30e4` `docs: add architecture overview with Mermaid diagrams`
+- `62fb1fd` `docs: describe the idea and how to run in README`
+
+Verification (output seen, on the final HEAD):
+- **AC1:** fresh clone, `npm ci`, `env -u DATABASE_URL npm run check` exits 0; `git config core.hooksPath` prints `.githooks`.
+- **AC3:** `grep -c '^model '` gives 3 (`Event`, `Seat`, `Booking`) plus the `BookingStatus` enum; `prisma validate` passes.
+- **AC6:** all sections present; a script comparing the scalar fields of each Prisma model with the ER block found no missing and no extra fields. The three Mermaid diagrams were rendered (mermaid 11.4.1 in the browser pane): no syntax errors, no crossing arrows in the flowchart, planned boxes dashed.
+- **AC7:** the ADR lists exactly the options 1–7 from AC7, each with pros and cons.
+- **AC8:** the five files exist.
+- **AC9:** `audit.md` compares the structure with the spec and lists three findings with commands and numbers.
+- **AC10:** README run steps were followed (`npm run build`, `npm start`, `curl /health` returned `{"status":"ok"}`); `git ls-files` lists no `node_modules/`, `dist/`, `.env` or generated code; all 15 relative links in the Markdown files resolve.
+- The acceptance criteria in `spec.md` are **not ticked yet**: the documents wait for your review first.
+
+## My feedback
+_Pending review._
