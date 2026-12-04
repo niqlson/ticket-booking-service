@@ -26,17 +26,17 @@ F1–F5 are designed here (data model, state updates in `docs/ARCHITECTURE.md`) 
 - **Docs:** `README.md` (idea, how to run), `docs/ARCHITECTURE.md`, `docs/standards/` (`spec-format.md`, `adr-format.md` (MADR), `definition-of-done.md`, `checks.md`, `coding-standards.md`), `docs/lab-1/audit.md`.
 
 ## Acceptance criteria
-- [ ] **AC1** `npm run check` exits 0 on a clean clone after `npm ci`, with no database running.
-- [ ] **AC2** The app starts on the Fastify adapter and `GET /health` returns `200` with body `{"status":"ok"}`; a Jest smoke test asserts this and runs in `npm run check`.
-- [ ] **AC3** `prisma/schema.prisma` defines exactly three models `Event`, `Seat`, `Booking` with the fields and status enum above; `npx prisma validate` passes.
-- [ ] **AC4** After `npm ci`, `git config core.hooksPath` prints `.githooks`; a commit containing a lint or format error is rejected by pre-commit; pre-push runs tests and build and blocks on failure.
-- [ ] **AC5** dependency-cruiser is configured with the layer and module rules from Design and runs as part of `npm run check`.
-- [ ] **AC6** `docs/ARCHITECTURE.md` has: overview, modules table, Mermaid interaction diagram, principles with how they are enforced, Mermaid ER diagram matching `schema.prisma`, state updates for F1–F5, links to ADRs.
-- [ ] **AC7** `docs/adr/0001-nestjs-fastify-prisma.md` follows MADR and lists only the options actually considered: Nest+Express, Nest+Fastify, plain Fastify; Prisma, TypeORM, Drizzle, raw SQL.
-- [ ] **AC8** `docs/standards/` contains the five files listed in Design.
-- [ ] **AC9** `docs/lab-1/audit.md` checks the code structure against this spec and names the top-3 unnecessary or wrong dependencies with evidence.
-- [ ] **AC10** `README.md` describes the idea and how to run the app and checks; `git ls-files` lists no `node_modules/`, `dist/` or `.env`.
-- [ ] **AC11** pre-commit judges the staged content only: a file staged with a lint or format error is rejected even if the working-tree copy was fixed afterwards; a clean staged file is accepted even if its working-tree copy has an unstaged error; the hook never modifies or stashes the working tree.
+- [x] **AC1** `npm run check` exits 0 on a clean clone after `npm ci`, with no database running.
+- [x] **AC2** The app starts on the Fastify adapter and `GET /health` returns `200` with body `{"status":"ok"}`; a Jest smoke test asserts this and runs in `npm run check`.
+- [x] **AC3** `prisma/schema.prisma` defines exactly three models `Event`, `Seat`, `Booking` with the fields and status enum above; `npx prisma validate` passes.
+- [x] **AC4** After `npm ci`, `git config core.hooksPath` prints `.githooks`; a commit containing a lint or format error is rejected by pre-commit; pre-push runs tests and build and blocks on failure.
+- [x] **AC5** dependency-cruiser is configured with the layer and module rules from Design and runs as part of `npm run check`.
+- [x] **AC6** `docs/ARCHITECTURE.md` has: overview, modules table, Mermaid interaction diagram, principles with how they are enforced, Mermaid ER diagram matching `schema.prisma`, state updates for F1–F5, links to ADRs.
+- [x] **AC7** `docs/adr/0001-nestjs-fastify-prisma.md` follows MADR and lists only the options actually considered: Nest+Express, Nest+Fastify, plain Fastify; Prisma, TypeORM, Drizzle, raw SQL.
+- [x] **AC8** `docs/standards/` contains the five files listed in Design.
+- [x] **AC9** `docs/lab-1/audit.md` checks the code structure against this spec and names the top-3 unnecessary or wrong dependencies with evidence.
+- [x] **AC10** `README.md` describes the idea and how to run the app and checks; `git ls-files` lists no `node_modules/`, `dist/` or `.env`.
+- [x] **AC11** pre-commit judges the staged content only: a file staged with a lint or format error is rejected even if the working-tree copy was fixed afterwards; a clean staged file is accepted even if its working-tree copy has an unstaged error; the hook never modifies or stashes the working tree.
 
 ## Non-goals
 - Event, seat and booking endpoints; hold/confirm/cancel/expiry logic; enforcing the no-double-booking invariant (later labs).
