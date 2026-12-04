@@ -15,14 +15,16 @@
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "depcruise": "depcruise src --config .dependency-cruiser.cjs",
     "prisma:validate": "prisma validate",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run prisma:validate && npm test && npm run build"
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run depcruise && npm run prisma:validate && npm test && npm run build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.19.4",
+    "dependency-cruiser": "^18.9.0",
     "eslint": "^10.16.0",
     "jest": "^30.5.2",
     "prettier": "^3.10.2",
