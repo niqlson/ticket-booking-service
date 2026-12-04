@@ -23,4 +23,12 @@ Decisions I made that the spec does not state, to confirm at review:
 - Not done yet, by design: the Prisma client extension that logs each DB operation (needs the database step), so the DB half of AC6 is still open and AC6 is not ticked.
 
 ## My feedback (verbatim)
-(none yet)
+Given after the database step, before the audit (the audit part of the same message is in `11-audit.md`):
+> Also, fix this before the audit. The app accepts any valid X-Request-Id that was sent by the client, which means the client chooses the request id. Two concurrent requests which send the same id end up having the exact same processId in the logs, which goes against ac6. Always generate our own processId and log the client X-Request-Id separately.
+
+| # | What was wrong (against which spec item) | Fix | Commit |
+| - | ---------------------------------------- | --- | ------ |
+| 1 | AC6 "concurrent requests never share one" broke when two requests sent the same valid `X-Request-Id`: the hook used it as the `processId` (Design, Context) | Spec first: `processId` is always generated, the client value is only logged as `clientRequestId`; AC6 names the same-id case | `628392c` |
+| 2 | Same finding, code | The hook always uses `randomUUID()`; the `request received` line carries `clientRequestId` (cut to 128 characters). The earlier tests, which sent their own ids and expected them back, now read the id from the response header. New: requests with one shared `X-Request-Id` get distinct ids (unit, HTTP logging and PostgreSQL tests). Seen failing when the hook trusts the header again | `9195ce9` |
+
+My own earlier test used the client id as the process id in every request, which hid the problem. ADR 0003 is updated.
