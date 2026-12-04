@@ -25,7 +25,7 @@ F1–F5 from [Lab 1](../lab-1/spec.md); `X-User-Id` required everywhere. Confirm
 - [x] **AC4** A direct `INSERT` of a second `HELD` or `CONFIRMED` row for a seat is rejected by the index; a hold after the previous one expired succeeds and the old row ends `EXPIRED`.
 - [x] **AC5** Idempotent without a new column or table: re-hold of your own active hold, re-confirm of `CONFIRMED`, re-cancel of `CANCELLED` return `200`, same booking, no row changed.
 - [x] **AC6** Every log line of a request, DB lines included, has its `processId`; concurrent requests never share one, even if they send the same `X-Request-Id`; the response `X-Request-Id` is the `processId`.
-- [ ] **AC7** One exception filter maps all errors; `grep` finds no `try`/`catch` in controllers or services.
+- [x] **AC7** One exception filter maps all errors; `grep` finds no `try`/`catch` in controllers or services; infra and repositories catch an error only to log, translate or retry it, and otherwise rethrow it.
 - [x] **AC8** DB down at startup: non-zero exit, failure logged. DB lost mid-request: `503 DB_UNAVAILABLE`. A fake throwing `40001` twice then succeeding is retried. The smoke test (stub `PrismaService`, no DB) gets `/health` `200`.
 - [x] **AC9** `GET /events/:id/seats` runs the same number of queries for 10 and for 200 seats.
 - [x] **AC10** dependency-cruiser fires each rule on fixture files that break it. `module-boundary` covers every folder under `src/`, not a hard-coded list.
