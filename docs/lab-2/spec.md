@@ -9,7 +9,7 @@ F1–F5 from [Lab 1](../lab-1/spec.md); `X-User-Id` required everywhere. Confirm
 ## Design
 - **API:** `GET /events`; `GET /events/:eventId/seats` (`{id, label, available}`); `POST /bookings {seatId}` (`201`, `HELD`); `POST /bookings/:id/confirm`; `POST /bookings/:id/cancel`; `GET /bookings/:id`. Events and seats come from one fixture (prototype data and DB seed). Validation: Nest pipes, small hand checks.
 - **Prototype first:** in-memory repositories over the fixture, same interfaces. Then Prisma repositories replace them; the in-memory ones survive only as test fakes. SQL (`$queryRaw` tagged templates) and transactions live only in repositories.
-- **Context:** an `AsyncLocalStorage` store (`processId`, `userId`) set by a Fastify `onRequest` hook, no ids passed as parameters. `processId` is a valid incoming `X-Request-Id` or generated.
+- **Context:** an `AsyncLocalStorage` store (`processId`, `userId`) set by a Fastify `onRequest` hook, no ids passed as parameters. `processId` is always generated; a client `X-Request-Id` is never trusted as an id, only logged as `clientRequestId`.
 - **Logging:** pino JSON lines; a mixin adds `processId` and `userId` to every line, Nest's logs included. A Prisma client extension logs each DB operation and outcome.
 - **Errors:** one global exception filter; services throw typed domain errors. Body `{"error":{"code","message"},"processId"}`: `400`, `401 USER_REQUIRED`, `403 NOT_OWNER`, `404`, `409 SEAT_TAKEN | INVALID_STATE | HOLD_EXPIRED`, `503 DB_UNAVAILABLE`, `500`.
 - **Hold:** one transaction: lock the seat row (`SELECT … FOR UPDATE`), expire the seat's old `HELD` rows, return the caller's own active hold if any, else insert `HELD` with `expiresAt = now + HOLD_TTL_SECONDS` (default 300). Confirm and cancel are one conditional `UPDATE` each.
@@ -24,7 +24,7 @@ F1–F5 from [Lab 1](../lab-1/spec.md); `X-User-Id` required everywhere. Confirm
 - [ ] **AC3** 20 parallel `POST /bookings` for one seat, each with a different `X-User-Id` (same user: AC5), give one `201`, 19 `409`, one active row (`npm run test:db`).
 - [ ] **AC4** A direct `INSERT` of a second `HELD` or `CONFIRMED` row for a seat is rejected by the index; a hold after the previous one expired succeeds and the old row ends `EXPIRED`.
 - [ ] **AC5** Idempotent without a new column or table: re-hold of your own active hold, re-confirm of `CONFIRMED`, re-cancel of `CANCELLED` return `200`, same booking, no row changed.
-- [ ] **AC6** Every log line of a request, DB lines included, has its `processId`; concurrent requests never share one; the response has `X-Request-Id`.
+- [ ] **AC6** Every log line of a request, DB lines included, has its `processId`; concurrent requests never share one, even if they send the same `X-Request-Id`; the response `X-Request-Id` is the `processId`.
 - [ ] **AC7** One exception filter maps all errors; `grep` finds no `try`/`catch` in controllers or services.
 - [ ] **AC8** DB down at startup: non-zero exit, failure logged. DB lost mid-request: `503 DB_UNAVAILABLE`. A fake throwing `40001` twice then succeeding is retried. The smoke test (stub `PrismaService`, no DB) gets `/health` `200`.
 - [ ] **AC9** `GET /events/:id/seats` runs the same number of queries for 10 and for 200 seats.
