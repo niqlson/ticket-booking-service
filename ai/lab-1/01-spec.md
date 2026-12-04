@@ -57,5 +57,17 @@ My answers:
 - `docs/lab-1/spec.md` — commit `5327579` (`docs: add lab 1 spec`).
 - Assumptions not stated by me, to confirm at review: header name `X-User-Id`; key fields `Event(id, name, startsAt)`, `Seat(id, eventId, label)`; empty `events`/`bookings` module shells in Lab 1 (from round 1, Q8/Q10, not answered explicitly); hold duration left configurable.
 
-## My feedback
-_Pending review._
+## My feedback (verbatim)
+> 1. Use layered architecture, not ddd. Controller -> service -> repository.
+> 2. Ac5 cant be proven on empty modules yet. Rewrite ac5 so it just checks that dependency-cruiser rules are configured and run in npm run check, and add proving the boundary rules fail on a violation -> lab 2 to non-goals.
+> 3. In the booking model, replace vague "timestamps" with explicit fields (createdAt, updatedAt).
+>
+> make each point different commit.
+
+| # | What was wrong (against which spec item) | Fix | Commit |
+| - | ---------------------------------------- | --- | ------ |
+| 1 | Design (Modules) used DDD-style `domain / application / infrastructure / http` layers instead of my intended layered architecture | Design now states controller → service → repository, Prisma only in repositories, calls only downward | `aa20434` |
+| 2 | AC5 required proving rules fail on a violation, which empty Lab 1 modules cannot show | AC5 now checks that rules are configured and run in `npm run check`; violation proof moved to Lab 2 non-goals | `37cfc0d` |
+| 3 | Data model: `Booking` listed vague "timestamps" | Replaced with explicit `createdAt`, `updatedAt` | `8611160` |
+
+The other assumptions listed in "AI result" were not objected to and stay as written.
