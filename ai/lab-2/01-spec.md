@@ -124,4 +124,17 @@ Prompt 2 (intent paragraph, hand-written, answer 0 below):
 - Size: `spec.md` is about 880 words, a little over Lab 1's 790, so it may need trimming to stay on one page.
 
 ## My feedback (verbatim)
-(none yet)
+> There is currently a conflict with ac5, so specify 20 different X-User-Id users (Ac3).
+> /health returning 200 without a db should only be for the smoke test, where PrismaService is a stub.
+> Partial unique index violation should be mapped to 409 SEAT_TAKEN, not 500, also don't forget to test it.
+> 1 - light trim.
+> 2, 3, 4 - fine.
+
+(Points 1–4 refer to the review items listed under "AI result": spec length, partial index declaration, expired and cancelled bookings, trailer.)
+
+| # | What was wrong (against which spec item) | Fix | Commit |
+| - | ---------------------------------------- | --- | ------ |
+| 1 | AC3 let the 20 parallel holds come from one user, which AC5 turns into idempotent `200`s instead of `409`s | AC3 now requires 20 different `X-User-Id` values | `31d769c` |
+| 2 | AC8 and Design implied `/health` works without a DB in general, but the real app exits at startup without one (Design, Failures) | `/health` without a DB only in the smoke test with a stub `PrismaService` | `9f061cf` |
+| 3 | No criterion for a unique violation on the partial index: it would surface as `500` | Design maps `23505` to `409 SEAT_TAKEN`, not retried; new AC13 with a `test:db` test and a unit test | `e86fa58` |
+| 4 | Spec over one page | Light wording trim (983 → 962 words) | `185315b` |
