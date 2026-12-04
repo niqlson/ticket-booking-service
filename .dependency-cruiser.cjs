@@ -4,7 +4,10 @@
  * and feature modules reach each other only through the other module's service or module file.
  */
 
-const FEATURE_MODULES = '(events|bookings|health)';
+// Every folder directly under src/ is a feature module unless it is listed here. A new folder is
+// therefore covered by module-boundary without touching this file. These four are shared by all
+// modules: other folders may import anything from them.
+const SHARED_FOLDERS = '(common|infra|fixtures|generated)';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
@@ -80,10 +83,12 @@ module.exports = {
       name: 'module-boundary',
       severity: 'error',
       comment:
-        'A feature module may use another feature module only through its service or module file.',
-      from: { path: `^src/${FEATURE_MODULES}/` },
+        'A folder under src/ may use another feature module only through its service or module ' +
+        'file. Every folder counts as a feature module except the shared ones (SHARED_FOLDERS), ' +
+        'and the shared ones may not reach into a feature module either.',
+      from: { path: '^src/([^/]+)/' },
       to: {
-        path: `^src/${FEATURE_MODULES}/`,
+        path: `^src/(?!${SHARED_FOLDERS}/)[^/]+/`,
         pathNot: ['^src/$1/', '^src/[^/]+/[^/]+\\.(service|module)\\.ts$'],
       },
     },
