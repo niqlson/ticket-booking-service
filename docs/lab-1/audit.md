@@ -37,7 +37,7 @@ The module graph from `depcruise` has these edges between modules: `app` → `he
 - **Why it is there:** a deliberate decision of the author: `prisma migrate deploy` needs the CLI in production. `@prisma/client` pulls `prisma` in as well, so the CLI is in the production tree either way ([`1579e77`](../../ai/lab-1/02-scaffold.md)).
 - **Cost:** a vulnerable package in the production image that the running service never uses.
 - **Options:** (a) keep and accept until Prisma updates its pin; (b) add an npm `overrides` entry for `effect` to a patched version (3.22.6 exists; `@prisma/config` pins 3.20.0 exactly, so this needs a check that the CLI still works); (c) run migrations from a separate stage or image and keep the CLI out of the runtime image.
-- **Decision (author):** the vulnerability risk is accepted for now; nothing changed.
+- **Decision (author):** the vulnerability risk is accepted. `effect` is used only by the Prisma CLI's config loader (`@prisma/config`), never by the running app, so the advisories do not reach the service's own code. Nothing changed.
 
 ### 2. `PrismaModule` is wired into `AppModule` but nothing uses it
 
@@ -45,7 +45,7 @@ The module graph from `depcruise` has these edges between modules: `app` → `he
 - **Why it is there:** the spec names `infra/prisma` as a module, so this follows the spec; but the dependency is premature.
 - **Cost:** startup work and an installed driver for no Lab 1 behavior; the dependency is declared at the app level, not by the modules that need it, which also differs from `ARCHITECTURE.md` (it lists `events` and `bookings` as depending on `infra/prisma`).
 - **Option:** import `PrismaModule` from the feature modules when their repositories are added, and drop it from `AppModule`.
-- **Decision (author):** leave it as is.
+- **Decision (author):** keep it. The Lab 2 repositories will use `PrismaModule`, so removing it now would only mean adding it back.
 
 ### 3. The Prisma rule exempts every module file
 
