@@ -15,7 +15,7 @@ Three things: the top-3 shortcuts or edge cases, the N+1 on the seat map, and wh
 
 ### 1. "Every Prisma client uses `createPgAdapter`" is a convention, not a check
 
-- **Evidence:** a probe file `src/infra/prisma/probe.ts` with `new PrismaClient({ adapter: new PrismaPg({ connectionString }) })` gives `no dependency violations found` and passes lint. The same file in `src/events/` is reported twice as `prisma-only-in-repositories`, so the gap is `infra/prisma` itself, repositories, tests and scripts. Today six places build a client, all through `createPgAdapter`: `PrismaService`, `seed.ts`, `pg-adapter.ts` and three test files.
+- **Evidence:** a probe file `src/infra/prisma/probe.ts` with `new PrismaClient({ adapter: new PrismaPg({ connectionString }) })` gives `no dependency violations found` and passes lint. The same file in `src/events/` is reported twice as `prisma-only-in-repositories`, so the gap is `infra/prisma` itself, repositories, tests and scripts. Today six places build a client or adapter, all through `createPgAdapter`: `PrismaService`, `seed.ts`, `pg-adapter.ts` and three test files.
 - **Why it matters:** Prisma's pg adapter assumes a UTC session. A client built without `timezone=UTC` in a database or server with another zone reads and writes every time shifted by the offset: in this project a `Date` came back 8 hours off with a Los Angeles database, and `now()` values were 28,800,005 ms off ([`06-timestamptz.md`](../../ai/lab-2/06-timestamptz.md)). That moves `expiresAt` and so decides whether a seat is free. The `time-zone` tests check `PrismaService` only, so a new client would not be tested.
 - **Options:** (a) an ESLint `no-restricted-imports` or `no-restricted-syntax` rule for `@prisma/adapter-pg` and `new PrismaPg` everywhere except `pg-adapter.ts`; (b) keep the rule in the coding standards and rely on review; (c) have a test fail if a client's session zone is not UTC.
 - **Decision (author):** none recorded yet.
@@ -56,7 +56,7 @@ Three things: the top-3 shortcuts or edge cases, the N+1 on the seat map, and wh
 | Database returns | The next request works (the pool opens new connections) | `failures` (closed database reopened, then `200`) |
 | Database closed to connections (maintenance, SQLSTATE `55000`) | `503 DB_UNAVAILABLE` | `failures`, `db-errors` |
 | Query or connection too slow | Statement timeout 10 s, connection timeout 5 s; both end as `503`, not retried | `timeouts` |
-| Lock contention on one seat | Holds on that seat wait for the row lock, one after another; a wait past the statement timeout is a `503`. Other seats are not blocked | `parallel-holds` |
+| Lock contention on one seat | Holds on that seat wait for the row lock, one after another; a wait past the statement timeout is cancelled with `57014`, which is a `503` (by the classifier; no test makes a lock wait that long). Other seats are not blocked | `parallel-holds` (the serialization), `db-errors` (the `57014` mapping) |
 | Deadlock (`40P01`) or serialization failure (`40001`) | The transaction runs again, up to 3 retries (4 attempts), with backoff; each retry is logged. After the last retry the error is not mapped and the answer is `500` | `retry`, `failures` (a real deadlock, retried once) |
 | Unique violation on the partial index | `409 SEAT_TAKEN`, not retried | `seat-taken` |
 | Wrong password or another configuration error mid-request | `500` (at start-up any error exits) | not tested |
