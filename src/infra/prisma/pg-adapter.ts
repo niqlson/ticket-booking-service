@@ -6,7 +6,24 @@ import { PrismaPg } from '@prisma/adapter-pg';
  * when the session runs in UTC, so every connection is started with `timezone=UTC` (a start-up
  * parameter, so it also holds for pooled and reconnected sessions) whatever the server or
  * database zone is.
+ *
+ * Both timeouts have defaults, so a query or a connection that hangs ends as an error (503) and
+ * does not hold a request open for ever.
  */
-export function createPgAdapter(connectionString: string | undefined): PrismaPg {
-  return new PrismaPg({ connectionString, options: '-c timezone=UTC' });
+export interface PgAdapterOptions {
+  /** How long a query may run before PostgreSQL cancels it (SQLSTATE 57014). */
+  statementTimeoutMs?: number;
+  /** How long to wait for a connection before giving up. */
+  connectionTimeoutMs?: number;
+}
+
+export function createPgAdapter(
+  connectionString: string | undefined,
+  { statementTimeoutMs = 10_000, connectionTimeoutMs = 5_000 }: PgAdapterOptions = {},
+): PrismaPg {
+  return new PrismaPg({
+    connectionString,
+    options: `-c timezone=UTC -c statement_timeout=${statementTimeoutMs}`,
+    connectionTimeoutMillis: connectionTimeoutMs,
+  });
 }

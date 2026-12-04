@@ -13,8 +13,9 @@ export class DomainError extends Error {
   constructor(
     readonly code: DomainErrorCode,
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = new.target.name;
   }
 }
@@ -56,7 +57,7 @@ export class HoldExpiredError extends DomainError {
 }
 
 export class DbUnavailableError extends DomainError {
-  constructor() {
-    super('DB_UNAVAILABLE', 'The database is unavailable');
+  constructor(options?: ErrorOptions) {
+    super('DB_UNAVAILABLE', 'The database is unavailable', options);
   }
 }

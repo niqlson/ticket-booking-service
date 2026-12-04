@@ -19,7 +19,7 @@ Lab 1 built `app`, `health` and `infra/prisma` ([lab-1/spec.md](lab-1/spec.md)).
 | `infra/logging` | pino logger whose mixin adds `processId` and `userId` from the request context to every line; `AppLogger` makes Nest's own logs and `new Logger(...)` use it; hooks log each request and response | `infra/context` |
 | `infra/clock` | `Clock`, so tests can move time | none |
 | `fixtures` | Static events and seats: the seed data and the fixture of the in-memory test fakes; imports nothing | none |
-| `infra/prisma` | `PrismaService` (Prisma client with the `pg` adapter, built by `createPgAdapter` so sessions run in UTC); the seed; does not connect at startup | `generated/prisma`, PostgreSQL |
+| `infra/prisma` | `PrismaService` (Prisma client with the `pg` adapter, built by `createPgAdapter` so sessions run in UTC); the seed. Every query goes through a client extension that logs it with the `processId` and turns an unreachable, dropped or timed-out database into `DbUnavailableError` (503). `transaction()` retries on `40001` and `40P01`. At start-up it runs `SELECT now()`: with no database `app.listen()` fails and `main.ts` logs `startup failed` and exits with 1 | `common`, `generated/prisma`, PostgreSQL |
 | `generated/prisma` | Prisma client generated from `prisma/schema.prisma` by `prisma generate`; gitignored | none |
 
 Dependencies point one way: `bookings` → `events`, never back. Seat availability depends on bookings, so the seat-map read belongs to `bookings`.
@@ -47,7 +47,7 @@ flowchart LR
   prisma --> db[(PostgreSQL)]
 ```
 
-`EventsRepository` and `BookingsRepository` are abstract classes used as Nest tokens; the Prisma implementations are bound in the module files. Unit tests bind the in-memory fakes from `test/fakes/` instead. A hold runs as one transaction that locks the seat row (`SELECT ... FOR UPDATE`), expires the seat's old `HELD` rows and inserts; confirm, cancel and expire are single conditional `UPDATE ... RETURNING` statements. A unique violation on the partial index (`23505`, reported by Prisma as `P2010`) becomes `SeatTakenError`. Services read the user and the process id from `RequestContext` instead of taking them as parameters. Every log line written while a request is handled carries its `processId` (the pino mixin reads the same context). Any error thrown below a controller reaches the one global exception filter. `HealthController` answers without calling anything below it.
+`EventsRepository` and `BookingsRepository` are abstract classes used as Nest tokens; the Prisma implementations are bound in the module files. Unit tests bind the in-memory fakes from `test/fakes/` instead. A hold runs as one transaction that locks the seat row (`SELECT ... FOR UPDATE`), expires the seat's old `HELD` rows and inserts; confirm, cancel and expire are single conditional `UPDATE ... RETURNING` statements. A unique violation on the partial index (`23505`, reported by Prisma as `P2010`) becomes `SeatTakenError`. Repositories reach the database only through `PrismaService.$queryRaw`, `$executeRaw` and `transaction()`, so none of them logs, retries or classifies errors by itself. Services read the user and the process id from `RequestContext` instead of taking them as parameters. Every log line written while a request is handled carries its `processId` (the pino mixin reads the same context). Any error thrown below a controller reaches the one global exception filter. `HealthController` answers without calling anything below it.
 
 ## Principles
 

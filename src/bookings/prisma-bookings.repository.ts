@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { SeatTakenError } from '../common/errors/domain.errors.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { isUniqueViolation } from '../infra/prisma/db-errors.js';
 import { PrismaService } from '../infra/prisma/prisma.service.js';
 import { BookingsRepository } from './bookings.repository.js';
 import type { Booking, HoldInput, HoldOutcome } from './bookings.types.js';
@@ -11,19 +12,6 @@ const COLUMNS = Prisma.sql`id, seat_id AS "seatId", user_id AS "userId", status,
 
 /** Something that can run a query: the client itself or a transaction. */
 type Queryable = Pick<Prisma.TransactionClient, '$queryRaw'>;
-
-// 23505 is PostgreSQL's unique_violation. For a raw query the Prisma pg adapter reports it as
-// P2010 and keeps the database code in `meta.driverAdapterError.cause.originalCode`.
-interface AdapterMeta {
-  driverAdapterError?: { cause?: { originalCode?: unknown } };
-}
-
-function isUniqueViolation(error: unknown): boolean {
-  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
-  const databaseCode = (error.meta as AdapterMeta | undefined)?.driverAdapterError?.cause
-    ?.originalCode;
-  return error.code === 'P2002' || (error.code === 'P2010' && databaseCode === '23505');
-}
 
 /**
  * PostgreSQL storage for bookings. The seat row is locked while a hold runs, so holds on one seat
@@ -38,7 +26,7 @@ export class PrismaBookingsRepository extends BookingsRepository {
 
   hold(input: HoldInput): Promise<HoldOutcome> {
     const { seatId, now } = input;
-    return this.prisma.$transaction(async (tx): Promise<HoldOutcome> => {
+    return this.prisma.transaction(async (tx): Promise<HoldOutcome> => {
       await tx.$queryRaw`SELECT id FROM seats WHERE id = ${seatId}::uuid FOR UPDATE`;
       await tx.$executeRaw`
         UPDATE bookings SET status = 'EXPIRED', updated_at = ${now}
