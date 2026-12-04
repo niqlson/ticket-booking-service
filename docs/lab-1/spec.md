@@ -16,7 +16,8 @@ F1–F5 are designed here (data model, state updates in `docs/ARCHITECTURE.md`) 
 ## Design
 - **Stack:** TypeScript (strict), Node 24, npm, NestJS with the Fastify adapter, Prisma with PostgreSQL. Rationale: `docs/adr/0001-nestjs-fastify-prisma.md`.
 - **Identity:** no login. The user is the string from the `X-User-Id` request header.
-- **Modules:** `health` (`GET /health`), `infra/prisma` (`PrismaService`; does not connect at startup), `events` and `bookings` (empty Nest modules in Lab 1). Inside a module, layers are `domain / application / infrastructure / http`. `domain` imports no framework code (`@nestjs/*`, `@prisma/client`, `fastify`). A module uses another module only through that module's public `application` API. dependency-cruiser enforces these rules.
+- **Modules:** `health` (`GET /health`), `infra/prisma` (`PrismaService`; does not connect at startup), `events` and `bookings` (empty Nest modules in Lab 1).
+- **Layered architecture (not DDD):** controller → service → repository. Controllers handle HTTP and call only services; services hold the logic and call repositories; repositories are the only code that uses Prisma. Calls go only downward. A module uses another module only through its exported service. dependency-cruiser enforces these rules.
 - **Data model (Prisma, exactly three tables):** `Event` (id, name, startsAt); `Seat` (id, eventId, label; label unique per event); `Booking` (id, seatId, userId string, status `HELD | CONFIRMED | CANCELLED | EXPIRED`, expiresAt, timestamps). One seat per booking; no users table.
 - **Invariant (enforced in a later lab):** per seat, at most one booking that is `CONFIRMED` or `HELD` with `expiresAt` in the future.
 - **Health:** `GET /health` returns `200 {"status":"ok"}` without touching the database.
