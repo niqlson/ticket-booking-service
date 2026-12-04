@@ -41,4 +41,5 @@ Runs format check, lint, typecheck, dependency-cruiser rules, `prisma validate`,
 - [docs/adr/](docs/adr): architecture decision records
 - [docs/standards/](docs/standards): spec and ADR formats, Definition of Done, checks, coding standards
 - [docs/lab-1/audit.md](docs/lab-1/audit.md): structure against spec, top-3 dependency findings
+- [docs/lab-1/DEFENSE.md](docs/lab-1/DEFENSE.md): defense notes for Lab 1
 - [ai/lab-1/](ai/lab-1): prompts and feedback log of the work done with AI
