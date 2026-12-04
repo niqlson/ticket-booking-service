@@ -1,0 +1,120 @@
+# Architecture
+
+## Overview
+
+A modular monolith: one NestJS application (Fastify adapter) split into feature modules, each with the same three layers: **controller → service → repository**. PostgreSQL is accessed through Prisma, and only repositories talk to Prisma. There is no authentication: the user is the string in the `X-User-Id` request header.
+
+Implemented in Lab 1: `app`, `health`, `infra/prisma`. The `events` and `bookings` modules exist as empty Nest modules; their layers arrive with the booking labs. Dashed boxes in the diagram below are planned, not built. Spec: [lab-1/spec.md](lab-1/spec.md).
+
+## Modules
+
+| Module | Responsibility | Depends on |
+| --- | --- | --- |
+| `app` (`main.ts`, `AppModule`) | Starts Nest on the Fastify adapter and wires the modules | all modules |
+| `health` | `GET /health` liveness answer, no database access | none |
+| `events` | Events and their seats (read side). Empty in Lab 1 | `infra/prisma` |
+| `bookings` | Holds, confirm, cancel, expiry and seat availability (derived from bookings). Empty in Lab 1 | `events` (through `EventsService`), `infra/prisma` |
+| `infra/prisma` | `PrismaService` (Prisma client with the `pg` adapter); does not connect at startup | `generated/prisma`, PostgreSQL |
+| `generated/prisma` | Prisma client generated from `prisma/schema.prisma` by `prisma generate`; gitignored | none |
+
+Dependencies point one way: `bookings` → `events`, never back. Seat availability depends on bookings, so the seat-map read belongs to `bookings`.
+
+## Interaction
+
+```mermaid
+flowchart LR
+  client([HTTP client]) -->|"request + X-User-Id"| fastify[Fastify adapter]
+  fastify --> hc[HealthController]
+
+  subgraph events [events module]
+    ec[EventsController] --> es[EventsService] --> er[EventsRepository]
+  end
+  subgraph bookings [bookings module]
+    bc[BookingsController] --> bs[BookingsService] --> br[BookingsRepository]
+  end
+
+  fastify --> ec
+  fastify --> bc
+  bs -->|"event and seat lookup"| es
+  er --> prisma[PrismaService]
+  br --> prisma
+  prisma --> db[(PostgreSQL)]
+
+  classDef planned stroke-dasharray: 5 5
+  class ec,es,er,bc,bs,br,db planned
+```
+
+Solid boxes exist in Lab 1. Dashed boxes are planned. `HealthController` answers without calling anything below it.
+
+## Principles
+
+| Rule | Enforced by |
+| --- | --- |
+| Calls go downward only: controller → service → repository | dependency-cruiser: `controller-not-to-repository`, `service-not-to-controller`, `repository-not-upward` |
+| Only repositories use Prisma (module wiring and `infra/prisma` itself excepted) | dependency-cruiser: `prisma-only-in-repositories` |
+| A feature module uses another one only through its service or module file | dependency-cruiser: `module-boundary` |
+| No circular imports (so `bookings` → `events` stays one-way) | dependency-cruiser: `no-circular` |
+| `src/` never imports devDependencies | dependency-cruiser: `not-to-dev-dep` |
+| Strict types, no unsafe `any`, no floating promises | `tsc --noEmit` (strict) and ESLint type-checked rules |
+| `/health` and the build need no database | `npm run check` runs with no database; smoke test boots the app |
+| The Prisma schema stays valid | `prisma validate` in `npm run check` |
+
+All of these run in `npm run check` ([standards/checks.md](standards/checks.md)). The rules are configured in Lab 1; proving that each one fails on a violation needs real layers and is a Lab 2 non-goal.
+
+## Data model
+
+Exactly three tables (Prisma models `Event`, `Seat`, `Booking`, mapped to snake_case tables and columns). `userId` is a plain string from the header: there is no users table.
+
+```mermaid
+erDiagram
+  Event ||--o{ Seat : has
+  Seat ||--o{ Booking : "is booked in"
+
+  Event {
+    uuid id PK
+    string name
+    datetime startsAt
+  }
+  Seat {
+    uuid id PK
+    uuid eventId FK
+    string label "unique per event"
+  }
+  Booking {
+    uuid id PK
+    uuid seatId FK
+    string userId "from X-User-Id"
+    BookingStatus status
+    datetime expiresAt
+    datetime createdAt
+    datetime updatedAt
+  }
+```
+
+Invariant (enforced in a later lab): per seat, at most one booking that is `CONFIRMED` or `HELD` with `expiresAt` in the future.
+
+```mermaid
+stateDiagram-v2
+  [*] --> HELD: hold
+  HELD --> CONFIRMED: confirm before expiresAt
+  HELD --> CANCELLED: cancel
+  HELD --> EXPIRED: expiresAt passes
+  CONFIRMED --> CANCELLED: cancel
+```
+
+## State updates per scenario
+
+The user is always the `X-User-Id` value. A seat is **free** when it has no booking that is `CONFIRMED`, or `HELD` with `expiresAt` in the future.
+
+| Scenario | Reads | Writes |
+| --- | --- | --- |
+| F0 health | nothing | nothing |
+| F1 view event and seat map | `Event`, its `Seat` rows, their bookings to compute free or taken | nothing |
+| F2 hold a seat | the seat and its current bookings | insert `Booking(HELD, userId, expiresAt = now + hold duration)`; must be atomic against the invariant (mechanism decided in the booking lab) |
+| F3 confirm | the booking: owner, status, `expiresAt` | `HELD → CONFIRMED`, `updatedAt` set; refused if not the owner, not `HELD`, or already expired |
+| F4 cancel | the booking: owner, status | `HELD` or `CONFIRMED → CANCELLED`, `updatedAt` set; the seat becomes free |
+| F5 hold expires | `HELD` bookings with `expiresAt` in the past | the seat is free as soon as `expiresAt` passes (availability reads `expiresAt`); the row moves to `EXPIRED` later (mechanism decided in the booking lab) |
+
+## Decisions
+
+- [ADR 0001: NestJS on Fastify with Prisma](adr/0001-nestjs-fastify-prisma.md)
