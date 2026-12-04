@@ -32,7 +32,7 @@ Same F1–F5 as [Lab 1](../lab-1/spec.md); `X-User-Id` is required on every endp
 - [ ] **AC10** A test runs dependency-cruiser on fixture files that break the rules (controller → repository, Prisma in a service, cross-module repository import); each rule fires. `module-boundary` covers every folder under `src/`, not a hard-coded list.
 - [ ] **AC11** `npm run check` exits 0 with no database; `docker compose up -d`, then `npm run test:db`, exits 0.
 - [ ] **AC12** ADRs for PostgreSQL, for context passing (`AsyncLocalStorage`) and for double-booking prevention (row lock plus index); `ARCHITECTURE.md` and `README.md` updated; `docs/lab-2/audit.md` has the top-3 shortcuts or edge cases, the N+1 (where, fix, query counts) and behavior on failures.
-- [ ] **AC13** When a hold's insert violates the partial unique index, `POST /bookings` returns `409 SEAT_TAKEN`, not `500`: a `test:db` test forces the violation by inserting past the lock, and a unit test with a fake repository throwing the unique-violation error asserts the mapping.
+- [ ] **AC13** A real unique violation on the partial index becomes `409 SEAT_TAKEN`, not `500`, with no test-only bypass of the lock in production code: a `test:db` test calls the repository's insert directly on a seat that already has an active booking and expects the domain error `SeatTaken`; a unit test with a fake repository throwing `SeatTaken` asserts `POST /bookings` returns `409 SEAT_TAKEN`.
 
 ## Non-goals
 Authentication, payments, a background expiry sweeper, events or seats created through the API, pagination (later labs); CI pipeline (later lab). `DEFENSE.md` is written by the author.
