@@ -12,7 +12,7 @@ The middle part of the message (prisma into dependencies, effect audit note) is 
 None asked. Decisions the AI made, listed for review:
 - **Prettier:** single quotes, trailing commas, width 100. Markdown, the lockfile and the generated client are not formatted.
 - **ESLint:** flat config, `typescript-eslint` `recommendedTypeChecked`. No `eslint-config-prettier` and no `globals` package: typescript-eslint v8 has no formatting rules, and `no-undef` is off for TypeScript, so both would be unneeded dependencies (the lab 1 audit is about those).
-- **Hooks:** the scripts run the checks on the whole working tree, not only on staged files, so a commit is judged on what is on disk. `prepare` is `git config core.hooksPath .githooks || echo ...`, which does not fail in an environment without git.
+- **Hooks:** ~~the scripts run the checks on the whole working tree, not only on staged files, so a commit is judged on what is on disk~~ (changed after review, see feedback 1). `prepare` is `git config core.hooksPath .githooks || echo ...`, which does not fail in an environment without git.
 - **dependency-cruiser rules** (`.dependency-cruiser.cjs`): `no-circular`, `not-to-unresolvable`, `not-to-dev-dep`, `controller-not-to-repository`, `service-not-to-controller`, `repository-not-upward`, `prisma-only-in-repositories` (allowed from `*.repository.ts`, `*.module.ts` and `src/infra/prisma/`), `module-boundary` (a feature module may import another only through `*.service.ts` or `*.module.ts`).
 - **Known limitation:** the feature module names are listed in one constant (`FEATURE_MODULES`), so a new module must be added there or `module-boundary` will not cover it.
 
@@ -31,5 +31,11 @@ Verification (output seen, not assumed):
 - **AC5:** `npm run depcruise` reports no violations on the real code. As an informal sanity check (not the AC5 proof, which is a Lab 2 non-goal) all eight rules fired on temporary violating files that were deleted afterwards.
 - ESLint was also seen failing on a scratch file (`no-unused-vars`, `no-floating-promises`) before being committed.
 
-## My feedback
-_Pending review._
+## My feedback (verbatim)
+> Make so pre-commit hook checks what is staged, not what is currently on the disk. Add ac11 for this issue.
+
+| # | What was wrong (against which spec item) | Fix (input first, then output) | Commit |
+| - | ---------------------------------------- | ------------------------------ | ------ |
+| 1 | AC4 and the Design hooks line did not say what pre-commit judges. The hook checked the working tree, so a staged file with an error passed if the disk copy was fixed afterwards, and a clean staged file failed because of an unstaged edit. | Spec first: Design now says "of the staged content (the index), not the working tree" and **AC11** was added (never renumbered). Then the hook exports the index to a temp dir and runs the same npm scripts there (no stash, no new dependency). | spec `a6cc0e6`, hook `1581d0d` |
+
+Verification against AC11 (throwaway files, deleted, nothing committed): a file staged with an unused variable and then fixed on disk was rejected by the hook and by a real `git commit` (exit 1, history unchanged); a clean staged file with an unformatted disk copy plus an unformatted tracked `src/main.ts` passed, and status, diff and file contents were byte-identical before and after the hook, with no stash entries. The previous hook version accepted the first case (exit 0), so the check can fail.
