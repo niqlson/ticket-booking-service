@@ -42,13 +42,13 @@ describe('GET /events/:id/seats query count', () => {
 
   async function seatMap(eventId: string): Promise<{ seats: SeatView[]; queries: number }> {
     logs.clear();
-    const processId = randomUUID();
     const res = await app.inject({
       method: 'GET',
       url: `/events/${eventId}/seats`,
-      headers: { 'x-user-id': 'reader', 'x-request-id': processId },
+      headers: { 'x-user-id': 'reader' },
     });
     expect(res.statusCode).toBe(200);
+    const processId = res.headers['x-request-id'];
     const queries = logs.lines().filter((l) => l.msg === 'db query' && l.processId === processId);
     return { seats: res.json<SeatView[]>(), queries: queries.length };
   }

@@ -25,18 +25,19 @@ describe('request logging', () => {
     logs.clear();
   });
 
-  // AC6: every log line written while a request is handled has that request's processId.
-  it('gives every line of concurrent requests its own processId', async () => {
+  // AC6: every log line written while a request is handled has that request's processId, and
+  // requests that send the same X-Request-Id still get their own.
+  it('gives every line of concurrent requests its own processId, even with one shared X-Request-Id', async () => {
+    const shared = randomUUID();
     const holds = FIXTURE_SEATS.slice(0, 6).map((seat, i) => ({
-      processId: randomUUID(),
       user: `user-${i}`,
       seatId: seat.id,
     }));
     const others = [
-      { processId: randomUUID(), url: `/events/${FIXTURE_EVENTS[0].id}/seats`, user: 'reader' },
-      { processId: randomUUID(), url: '/events', user: 'reader' },
-      { processId: randomUUID(), url: '/no/such/route', user: 'reader' },
-      { processId: randomUUID(), url: '/events', user: undefined }, // 401
+      { url: `/events/${FIXTURE_EVENTS[0].id}/seats`, user: 'reader' },
+      { url: '/events', user: 'reader' },
+      { url: '/no/such/route', user: 'reader' },
+      { url: '/events', user: undefined }, // 401
     ];
 
     const [heldResponses, otherResponses] = await Promise.all([
@@ -46,7 +47,7 @@ describe('request logging', () => {
             method: 'POST',
             url: '/bookings',
             payload: { seatId: h.seatId },
-            headers: { 'x-request-id': h.processId, 'x-user-id': h.user },
+            headers: { 'x-request-id': shared, 'x-user-id': h.user },
           }),
         ),
       ),
@@ -56,7 +57,7 @@ describe('request logging', () => {
             method: 'GET',
             url: o.url,
             headers: {
-              'x-request-id': o.processId,
+              'x-request-id': shared,
               ...(o.user === undefined ? {} : { 'x-user-id': o.user }),
             },
           }),
@@ -64,7 +65,10 @@ describe('request logging', () => {
       ),
     ]);
 
-    const sent = new Set([...holds, ...others].map((r) => r.processId));
+    const responses = [...heldResponses, ...otherResponses];
+    const sent = new Set(responses.map((r) => r.headers['x-request-id'] as string));
+    expect(sent.size).toBe(responses.length);
+    expect(sent).not.toContain(shared);
     const lines = logs.lines();
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) {
@@ -74,11 +78,16 @@ describe('request logging', () => {
       const own = lines.filter((l) => l.processId === id);
       expect(own.filter((l) => l.msg === 'request received')).toHaveLength(1);
       expect(own.filter((l) => l.msg === 'request completed')).toHaveLength(1);
+      // The client's value is logged apart from the id.
+      expect(own.find((l) => l.msg === 'request received')).toMatchObject({
+        clientRequestId: shared,
+      });
     }
     // The business line of each hold is tied to that request and to the booking it created.
     holds.forEach((h, i) => {
       expect(heldResponses[i].statusCode).toBe(201);
-      const held = lines.find((l) => l.msg === 'seat held' && l.processId === h.processId);
+      const processId = heldResponses[i].headers['x-request-id'];
+      const held = lines.find((l) => l.msg === 'seat held' && l.processId === processId);
       expect(held).toMatchObject({
         bookingId: heldResponses[i].json<Booking>().id,
         userId: h.user,
@@ -90,12 +99,24 @@ describe('request logging', () => {
     expect(otherResponses.map((r) => r.statusCode)).toEqual([200, 200, 404, 401]);
   });
 
+  it('truncates a very long client X-Request-Id in the log', async () => {
+    await app.inject({
+      method: 'GET',
+      url: '/events',
+      headers: { 'x-user-id': 'a', 'x-request-id': 'x'.repeat(5000) },
+    });
+
+    const received = logs.lines().find((l) => l.msg === 'request received');
+    expect(String(received?.clientRequestId)).toHaveLength(128);
+  });
+
   it('logs the processId of a request that has no X-Request-Id, and returns it', async () => {
     const res = await app.inject({ method: 'GET', url: '/events', headers: { 'x-user-id': 'a' } });
 
     const id = res.headers['x-request-id'];
     expect(logs.lines().every((l) => l.processId === id)).toBe(true);
     expect(logs.lines().map((l) => l.msg)).toEqual(['request received', 'request completed']);
+    expect(logs.lines()[0]).not.toHaveProperty('clientRequestId');
   });
 
   it('logs a malformed JSON body under the request processId', async () => {

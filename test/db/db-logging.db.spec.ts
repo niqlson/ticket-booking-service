@@ -30,21 +30,18 @@ describe('logging with the database', () => {
   it('gives every DB line the processId of the request that ran it, for concurrent requests', async () => {
     const requests = [
       ...FIXTURE_SEATS.slice(0, 8).map((seat, i) => ({
-        processId: randomUUID(),
         method: 'POST' as const,
         url: '/bookings',
         user: `user-${i}`,
         payload: { seatId: seat.id },
       })),
       ...[0, 1, 2].map(() => ({
-        processId: randomUUID(),
         method: 'GET' as const,
         url: `/events/${FIXTURE_EVENTS[0].id}/seats`,
         user: 'reader',
         payload: undefined,
       })),
       {
-        processId: randomUUID(),
         method: 'GET' as const,
         url: '/events',
         user: 'reader',
@@ -52,13 +49,14 @@ describe('logging with the database', () => {
       },
     ];
 
+    const shared = randomUUID(); // every request sends the same X-Request-Id
     const responses = await Promise.all(
       requests.map((r) =>
         app.inject({
           method: r.method,
           url: r.url,
           payload: r.payload,
-          headers: { 'x-request-id': r.processId, 'x-user-id': r.user },
+          headers: { 'x-request-id': shared, 'x-user-id': r.user },
         }),
       ),
     );
@@ -67,9 +65,11 @@ describe('logging with the database', () => {
       requests.map((r) => (r.method === 'POST' ? 201 : 200)),
     );
     const lines = logs.lines();
-    const sent = new Set(requests.map((r) => r.processId));
+    const ids = responses.map((r) => r.headers['x-request-id'] as string);
+    const sent = new Set(ids);
+    expect(sent.size).toBe(requests.length);
     for (const line of lines) expect(sent).toContain(line.processId);
-    for (const { processId } of requests) {
+    for (const processId of ids) {
       const own = lines.filter((l) => l.processId === processId);
       const queries = own.filter((l) => l.msg === 'db query');
       expect(queries.length).toBeGreaterThan(0);
