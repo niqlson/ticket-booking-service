@@ -4,7 +4,7 @@
 
 A modular monolith: one NestJS application (Fastify adapter) split into feature modules, each with the same three layers: **controller → service → repository**. PostgreSQL is accessed through Prisma, and only repositories talk to Prisma. There is no authentication: the user is the string in the `X-User-Id` request header.
 
-Implemented in Lab 1: `app`, `health`, `infra/prisma`. The `events` and `bookings` modules exist as empty Nest modules; their layers arrive with the booking labs. Dashed boxes in the diagram below are planned, not built. Spec: [lab-1/spec.md](lab-1/spec.md).
+Lab 1 built `app`, `health` and `infra/prisma` ([lab-1/spec.md](lab-1/spec.md)). Lab 2 ([lab-2/spec.md](lab-2/spec.md)) builds `events` and `bookings` first on an in-memory repository over a static fixture (the prototype), then on PostgreSQL. The dashed box in the diagram is the database, not wired yet.
 
 ## Modules
 
@@ -12,8 +12,12 @@ Implemented in Lab 1: `app`, `health`, `infra/prisma`. The `events` and `booking
 | --- | --- | --- |
 | `app` (`main.ts`, `AppModule`) | Starts Nest on the Fastify adapter and wires the modules | all modules |
 | `health` | `GET /health` liveness answer, no database access | none |
-| `events` | Events and their seats (read side). Empty in Lab 1 | `infra/prisma` |
-| `bookings` | Holds, confirm, cancel, expiry and seat availability (derived from bookings). Empty in Lab 1 | `events` (through `EventsService`), `infra/prisma` |
+| `events` | Events and their seats (read side): `GET /events` | `common`, `infra/context`, `fixtures` (prototype) |
+| `bookings` | Seat map, hold, confirm, cancel, expiry; `POST /bookings`, `GET /bookings/:id`, `GET /events/:id/seats` | `events` (through `EventsService`), `common`, `infra/context`, `infra/clock` |
+| `common` | Domain errors and the one global exception filter; the UUID pattern | `infra/context` (the filter reads the process id) |
+| `infra/context` | Request context in `AsyncLocalStorage` (`processId`, `userId`), the Fastify `onRequest` hook that sets it, `UserRequiredGuard` (401 without `X-User-Id`) | `common` |
+| `infra/clock` | `Clock`, so tests can move time | none |
+| `fixtures` | Static events and seats for the prototype (and the seed later); imports nothing | none |
 | `infra/prisma` | `PrismaService` (Prisma client with the `pg` adapter); does not connect at startup | `generated/prisma`, PostgreSQL |
 | `generated/prisma` | Prisma client generated from `prisma/schema.prisma` by `prisma generate`; gitignored | none |
 
@@ -24,6 +28,7 @@ Dependencies point one way: `bookings` → `events`, never back. Seat availabili
 ```mermaid
 flowchart LR
   client([HTTP client]) -->|"request + X-User-Id"| fastify[Fastify adapter]
+  fastify -->|"onRequest hook"| ctx[RequestContext]
   fastify --> hc[HealthController]
 
   subgraph events [events module]
@@ -41,10 +46,10 @@ flowchart LR
   prisma --> db[(PostgreSQL)]
 
   classDef planned stroke-dasharray: 5 5
-  class ec,es,er,bc,bs,br,db planned
+  class db planned
 ```
 
-Solid boxes exist in Lab 1. Dashed boxes are planned. `HealthController` answers without calling anything below it.
+Solid boxes exist; in the prototype `EventsRepository` and `BookingsRepository` are in-memory and `PrismaService` is not used. The dashed box is planned. Services read the user and the process id from `RequestContext` instead of taking them as parameters. Any error thrown below a controller reaches the one global exception filter. `HealthController` answers without calling anything below it.
 
 ## Principles
 
