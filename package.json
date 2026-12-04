@@ -1,0 +1,36 @@
+{
+  "name": "ticket-booking-service",
+  "version": "0.1.0",
+  "description": "HTTP API for booking event seats with short-lived holds",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "postinstall": "prisma generate",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "prisma:validate": "prisma validate",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "check": "npm run typecheck && npm run prisma:validate && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.19.4",
+    "jest": "^30.5.2",
+    "prisma": "^7.10.1",
+    "ts-jest": "^29.4.15",
+    "typescript": "~6.0.3"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-fastify": "^12.6.3",
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  }
+}
