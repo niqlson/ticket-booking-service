@@ -26,4 +26,10 @@ Decisions I made that the spec does not state, to confirm at review:
 - AC4 and AC11 are not ticked yet: AC4's second half (a hold after expiry succeeds) needs the repository, and AC11 also needs `npm run check` to pass with the database stopped, which I will run at the end.
 
 ## My feedback (verbatim)
-(none yet)
+> You should make it so expiry doesn't depend on the database's timezone setting. Try using timestamps with time zone for columns related to time.
+
+| # | What was wrong (against which spec item) | Fix | Commit |
+| - | ---------------------------------------- | --- | ------ |
+| 1 | The first migration used `timestamp(3)` columns and `DEFAULT CURRENT_TIMESTAMP`; with a non-UTC database zone, `now()`-based values came back hours off. No spec item required zone independence | Spec first: Design "Time" bullet and AC14 (`d71494a`), then a second spec change for the UTC session pin the fix needed (`bc11035`); code: `timestamptz` migration and `createPgAdapter` | `ccb4df4` |
+
+Trail: [06-timestamptz.md](06-timestamptz.md).
