@@ -33,7 +33,7 @@ Verification (output seen, on the final HEAD):
 - **AC8:** the five files exist.
 - **AC9:** `audit.md` compares the structure with the spec and lists three findings with commands and numbers.
 - **AC10:** README run steps were followed (`npm run build`, `npm start`, `curl /health` returned `{"status":"ok"}`); `git ls-files` lists no `node_modules/`, `dist/`, `.env` or generated code; all 15 relative links in the Markdown files resolve.
-- The acceptance criteria in `spec.md` are **not ticked yet**: the documents wait for your review first.
+- The acceptance criteria were not ticked at this point; the documents waited for review. Ticked later, see "AC ticks" below.
 
 ## My feedback (verbatim)
 > Bookings → events looks fine, keep it. Prisma 7.10.1 supports partial indexes as preview feature,fix the ADR accordingly. Effect vulnerability risk is fine for now. Leave unused PrismaModule. Fix the Prisma rule in dependency-cruiser now. module files should only import PrismaModule, not Prisma directly.
@@ -47,3 +47,22 @@ Verification (output seen, on the final HEAD):
 Decisions recorded in the audit (`94385e8`): `bookings` → `events` kept as designed; the `effect` vulnerability risk accepted for now; the unused `PrismaModule` left in `AppModule`.
 
 Verification of 2 and 3 (temporary probe files, deleted, nothing committed): module file → generated client, → `@prisma/adapter-pg`, → `PrismaService` each produce a `module-files-prisma-via-prisma-module` error; module file → `PrismaModule` and repository → `PrismaService` pass; service → generated client and repository → service or controller still fail. `npm run check` exits 0 on the real code. As before, this is a sanity check; proving the rules fail on violations is a Lab 2 non-goal.
+
+## AC ticks
+My input: "Yes, tick them", answering "Do you want me to tick AC1–AC11 now, with the verification already logged?". Ticked in `c96b813` after a fresh `git clone` of `282089f` (the final state), `npm ci` and the checks below; the outputs were read, not assumed.
+
+| AC | Verified by |
+| -- | ----------- |
+| AC1 | `env -u DATABASE_URL npm run check` exits 0 in the fresh clone |
+| AC2 | smoke test passes inside `check`; `curl /health` returned `{"status":"ok"}` against the built app (step 04 README run) |
+| AC3 | `grep -c '^model ' prisma/schema.prisma` gives 3; `prisma validate` passes inside `check` |
+| AC4 | `git config core.hooksPath` prints `.githooks` after `npm ci`; in the clone a staged lint error is rejected by a real `git commit` (exit 1); `.githooks/pre-push` blocked on a failing test and passed on clean code (step 03, hook unchanged since) |
+| AC5 | `.dependency-cruiser.cjs` holds the layer and module rules; `depcruise` runs inside `check` and reports no violations |
+| AC6 | all seven sections present, F0–F5 rows present, ER block matches the Prisma models field by field (script); diagrams rendered in step 04 |
+| AC7 | ADR 0001 lists exactly options 1–7 with pros and cons; corrected in `e2d1d4f` |
+| AC8 | five files in `docs/standards/` |
+| AC9 | `docs/lab-1/audit.md` with the structure comparison and three findings, decisions recorded in `94385e8` |
+| AC10 | README run steps worked; `git ls-files` shows no `node_modules/`, `dist/`, `.env` or generated code |
+| AC11 | in the clone: a clean staged file with an unformatted disk copy is accepted by `.githooks/pre-commit` (exit 0), a staged lint error with a fixed disk copy is rejected (step 03) |
+
+Not part of the ticks: `DEFENSE.md` is yours to write.
