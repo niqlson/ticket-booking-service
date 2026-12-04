@@ -2,19 +2,26 @@ import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../../src/generated/prisma/client.js';
+import { createPgAdapter } from '../../src/infra/prisma/pg-adapter.js';
 import { seedFixture } from '../../src/infra/prisma/seed-fixture.js';
 
 const run = promisify(execFile);
 const prismaCli = createRequire(import.meta.url).resolve('prisma/build/index.js');
+
+/**
+ * The time zone every throwaway database is set to. It is not UTC on purpose: with a non-UTC
+ * server zone, anything that depends on it (a `timestamp` column, a `now()` default) gives wrong
+ * instants and a test fails. jest.db.config.js also sets the process `TZ` to a different zone.
+ */
+export const TEST_DB_TIME_ZONE = 'America/Los_Angeles';
 
 /** Where the tests reach PostgreSQL (the docker-compose one by default), on the `postgres` database. */
 export const ADMIN_URL =
   process.env.TEST_DATABASE_URL ?? 'postgresql://postgres:postgres@localhost:55432/postgres';
 
 const clientFor = (url: string): PrismaClient =>
-  new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  new PrismaClient({ adapter: createPgAdapter(url) });
 
 export interface TestDatabase {
   name: string;
@@ -41,6 +48,8 @@ export async function createTestDatabase(options: { seed?: boolean } = {}): Prom
       { cause: error },
     );
   }
+
+  await admin.$executeRawUnsafe(`ALTER DATABASE "${name}" SET timezone TO '${TEST_DB_TIME_ZONE}'`);
 
   const url = new URL(ADMIN_URL);
   url.pathname = `/${name}`;
