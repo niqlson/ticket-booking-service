@@ -16,7 +16,7 @@ Same F1–F5 as [Lab 1](../lab-1/spec.md); `X-User-Id` is required on every endp
 - **Hold:** one transaction: lock the seat row (`SELECT … FOR UPDATE`), set this seat's expired `HELD` rows to `EXPIRED`, return the caller's own active hold if there is one, else insert `HELD` with `expiresAt = now + HOLD_TTL_SECONDS` (default 300). Confirm and cancel are one conditional `UPDATE` each. Seat map: constant number of queries (seats, then active bookings by `seat_id IN`).
 - **Safety net:** partial unique index on `bookings(seat_id)` where `status IN ('HELD','CONFIRMED')`, declared in `schema.prisma` (Prisma `partialIndexes` preview, see ADR 0002), shipped in a committed migration.
 - **Idempotency (no new table or column):** re-holding your own active hold, re-confirming your `CONFIRMED` booking, re-cancelling your `CANCELLED` booking all return `200` with the existing booking.
-- **Failures:** the transaction is retried up to 3 times with backoff on `40001` and `40P01`; an unreachable or timed-out DB gives `503` with no retry. `PrismaService` runs `SELECT now()` on bootstrap and the process exits on failure, so the real app never runs without a DB. `/health` never queries the DB; only the smoke test boots the app without one, with a stub `PrismaService`.
+- **Failures:** the transaction is retried up to 3 times with backoff on `40001` and `40P01`; an unreachable or timed-out DB gives `503` with no retry. A unique violation on the partial index (`23505`) is mapped to `409 SEAT_TAKEN`, not `500`, and is not retried. `PrismaService` runs `SELECT now()` on bootstrap and the process exits on failure, so the real app never runs without a DB. `/health` never queries the DB; only the smoke test boots the app without one, with a stub `PrismaService`.
 - **Environment:** `docker-compose.yml` with Postgres 17 on host port `55432`; `prisma db seed` loads the fixture; DB tests create and drop a throwaway database per run.
 
 ## Acceptance criteria
@@ -32,6 +32,7 @@ Same F1–F5 as [Lab 1](../lab-1/spec.md); `X-User-Id` is required on every endp
 - [ ] **AC10** A test runs dependency-cruiser on fixture files that break the rules (controller → repository, Prisma in a service, cross-module repository import); each rule fires. `module-boundary` covers every folder under `src/`, not a hard-coded list.
 - [ ] **AC11** `npm run check` exits 0 with no database; `docker compose up -d`, then `npm run test:db`, exits 0.
 - [ ] **AC12** ADRs for PostgreSQL, for context passing (`AsyncLocalStorage`) and for double-booking prevention (row lock plus index); `ARCHITECTURE.md` and `README.md` updated; `docs/lab-2/audit.md` has the top-3 shortcuts or edge cases, the N+1 (where it appeared, how fixed, query counts) and behavior on failures.
+- [ ] **AC13** When a hold's insert violates the partial unique index, `POST /bookings` returns `409 SEAT_TAKEN`, not `500`: a `test:db` test forces the violation by inserting past the lock, and a unit test with a fake repository throwing the unique-violation error asserts the same mapping.
 
 ## Non-goals
 Authentication, payments, a background expiry sweeper, events or seats created through the API, pagination (later labs); CI pipeline (later lab). `DEFENSE.md` is written by the author.
