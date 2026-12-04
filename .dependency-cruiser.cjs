@@ -55,11 +55,23 @@ module.exports = {
       name: 'prisma-only-in-repositories',
       severity: 'error',
       comment:
-        'Only repositories (plus module wiring and infra/prisma itself) may use Prisma. ' +
-        'Controllers and services get data through repositories.',
+        'Only repositories (plus module files, narrowed by module-files-prisma-via-prisma-module, ' +
+        'and infra/prisma itself) may use Prisma. Controllers and services get data through repositories.',
       from: { pathNot: ['\\.repository\\.ts$', '\\.module\\.ts$', '^src/infra/prisma/'] },
       to: {
         path: ['^src/generated/prisma', '^src/infra/prisma/', '^node_modules/(@prisma/|prisma/)'],
+      },
+    },
+    {
+      name: 'module-files-prisma-via-prisma-module',
+      severity: 'error',
+      comment:
+        'A module file may reach Prisma only through PrismaModule: never the generated client, ' +
+        'the Prisma packages or PrismaService.',
+      from: { path: '\\.module\\.ts$', pathNot: '^src/infra/prisma/' },
+      to: {
+        path: ['^src/generated/prisma', '^src/infra/prisma/', '^node_modules/(@prisma/|prisma/)'],
+        pathNot: '^src/infra/prisma/prisma\\.module\\.ts$',
       },
     },
     {
