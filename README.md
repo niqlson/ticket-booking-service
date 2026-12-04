@@ -4,42 +4,71 @@ HTTP API for booking event seats. A user opens an event, looks at the seat map, 
 
 There is no real login. A user is whatever ID comes in the `X-User-Id` header.
 
-## Status: Lab 1 (foundation)
+## Status: Lab 2 (working application)
 
-Only the foundation exists. The service answers `GET /health` and has the data schema, the module structure, the code-quality pipeline and the docs. Booking logic (events, holds, confirm, cancel, expiry) comes in later labs.
+Scenarios F1–F5 work over HTTP on PostgreSQL: list events, view a seat map, hold a seat, confirm (confirm means paid, there is no payment step) or cancel it, and holds that expire. Two users never get the same seat: a row lock plus a partial unique index ([ADR 0004](docs/adr/0004-preventing-double-booking.md)). Every log line of a request carries its `processId`. Spec and acceptance criteria: [docs/lab-2/spec.md](docs/lab-2/spec.md).
 
 ## Stack
 
-TypeScript (strict) on Node 24, NestJS with the Fastify adapter, Prisma with PostgreSQL, Jest, ESLint, Prettier, dependency-cruiser. Why these: [ADR 0001](docs/adr/0001-nestjs-fastify.md) (NestJS on Fastify) and [ADR 0002](docs/adr/0002-prisma.md) (Prisma).
+TypeScript (strict) on Node 24, NestJS with the Fastify adapter, Prisma with PostgreSQL, pino, Jest, ESLint, Prettier, dependency-cruiser. Why these: [ADR 0001](docs/adr/0001-nestjs-fastify.md) (NestJS on Fastify), [ADR 0002](docs/adr/0002-prisma.md) (Prisma), [ADR 0005](docs/adr/0005-postgresql.md) (PostgreSQL).
 
 ## Run
 
+Needs Node 24 and Docker.
+
 ```bash
 npm ci
-npm run build
+npm run db:up
+export DATABASE_URL=postgresql://postgres:postgres@localhost:55432/ticket_booking
+npm run db:migrate
+npm run db:seed
 npm start
 ```
 
+`db:up` starts PostgreSQL 17 from `docker-compose.yml` on host port `55432`. `db:seed` builds the project and loads two events with 30 seats each. Configuration comes from environment variables (see `.env.example`); Node does not load `.env` by itself.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DATABASE_URL` | none | PostgreSQL connection string; the app exits at start-up if the database is unreachable |
+| `PORT` | `3000` | HTTP port |
+| `HOLD_TTL_SECONDS` | `300` | How long a hold lasts |
+| `LOG_LEVEL` | `info` | pino level |
+
+Every request needs an `X-User-Id` header, except `GET /health`:
+
 ```bash
-curl http://localhost:3000/health
+curl -H 'x-user-id: alice' localhost:3000/events
+curl -H 'x-user-id: alice' localhost:3000/events/<eventId>/seats
+curl -H 'x-user-id: alice' -H 'content-type: application/json' -d '{"seatId":"<seatId>"}' localhost:3000/bookings
+curl -X POST -H 'x-user-id: alice' localhost:3000/bookings/<id>/confirm
+curl -X POST -H 'x-user-id: alice' localhost:3000/bookings/<id>/cancel
+curl -H 'x-user-id: alice' localhost:3000/bookings/<id>
 ```
 
-The answer is `{"status":"ok"}`. `/health` does not touch the database, so Lab 1 needs no PostgreSQL. Configuration comes from environment variables (`PORT`, `DATABASE_URL`, see `.env.example`); Node does not load `.env` by itself.
+| Endpoint | Success | Errors |
+| --- | --- | --- |
+| `GET /events`, `GET /events/:eventId/seats` | `200` | `400`, `401`, `404` |
+| `POST /bookings {seatId}` | `201` new hold, `200` your own active hold again | `409 SEAT_TAKEN` |
+| `POST /bookings/:id/confirm`, `.../cancel`, `GET /bookings/:id` | `200` (repeating a confirm or cancel gives the same `200`) | `403 NOT_OWNER`, `404`, `409 INVALID_STATE`, `409 HOLD_EXPIRED` |
+| `GET /health` | `200 {"status":"ok"}`, never queries the database | none |
 
-## Checks
+Errors look like `{"error":{"code","message"},"processId"}`; `401 USER_REQUIRED` means the header is missing, `503 DB_UNAVAILABLE` means the database cannot be reached. The `X-Request-Id` response header is the `processId`; the server always generates it, and a request's own `X-Request-Id` is only logged as `clientRequestId`.
+
+## Checks and tests
 
 ```bash
-npm run check
+npm run check     # format, lint, typecheck, dependency rules, prisma validate, tests, build: no database
+npm run test:db   # end-to-end and concurrency tests on throwaway databases; needs `npm run db:up`
 ```
 
-Runs format check, lint, typecheck, dependency-cruiser rules, `prisma validate`, tests and build. It needs no database. `npm ci` also sets `core.hooksPath` to `.githooks`: pre-commit checks the staged content (format, lint, typecheck) and pre-push runs tests and the build. Details: [docs/standards/checks.md](docs/standards/checks.md).
+`test:db` includes 20 parallel holds on one seat giving exactly one success. `npm ci` also sets `core.hooksPath` to `.githooks`: pre-commit checks the staged content (format, lint, typecheck) and pre-push runs tests and the build. Details: [docs/standards/checks.md](docs/standards/checks.md).
 
 ## Docs
 
-- [docs/lab-1/spec.md](docs/lab-1/spec.md): what Lab 1 builds and its acceptance criteria
+- [docs/lab-2/spec.md](docs/lab-2/spec.md): what Lab 2 builds and its acceptance criteria ([Lab 1](docs/lab-1/spec.md))
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): modules, interaction, data model, state updates
 - [docs/adr/](docs/adr): architecture decision records
 - [docs/standards/](docs/standards): spec and ADR formats, Definition of Done, checks, coding standards
-- [docs/lab-1/audit.md](docs/lab-1/audit.md): structure against spec, top-3 dependency findings
+- [docs/lab-2/audit.md](docs/lab-2/audit.md): top-3 shortcuts, N+1, behavior on failures ([Lab 1 audit](docs/lab-1/audit.md))
 - [docs/lab-1/DEFENSE.md](docs/lab-1/DEFENSE.md): defense notes for Lab 1
-- [ai/lab-1/](ai/lab-1): prompts and feedback log of the work done with AI
+- [ai/lab-1/](ai/lab-1), [ai/lab-2/](ai/lab-2): prompts and feedback log of the work done with AI
