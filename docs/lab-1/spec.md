@@ -21,7 +21,7 @@ F1–F5 are designed here (data model, state updates in `docs/ARCHITECTURE.md`) 
 - **Data model (Prisma, exactly three tables):** `Event` (id, name, startsAt); `Seat` (id, eventId, label; label unique per event); `Booking` (id, seatId, userId string, status `HELD | CONFIRMED | CANCELLED | EXPIRED`, expiresAt, createdAt, updatedAt). One seat per booking; no users table.
 - **Invariant (enforced in a later lab):** per seat, at most one booking that is `CONFIRMED` or `HELD` with `expiresAt` in the future.
 - **Health:** `GET /health` returns `200 {"status":"ok"}` without touching the database.
-- **Git hooks:** plain scripts in `.githooks/`; the npm `prepare` script sets `git config core.hooksPath .githooks` (no hook-manager dependency). pre-commit: format check, lint, typecheck. pre-push: tests, build.
+- **Git hooks:** plain scripts in `.githooks/`; the npm `prepare` script sets `git config core.hooksPath .githooks` (no hook-manager dependency). pre-commit: format check, lint, typecheck of the staged content (the index), not the working tree. pre-push: tests, build.
 - **Tooling:** ESLint (typescript-eslint), Prettier, Jest, dependency-cruiser. `npm run check` runs format check, lint, typecheck, dependency-cruiser, `prisma validate`, tests, build.
 - **Docs:** `README.md` (idea, how to run), `docs/ARCHITECTURE.md`, `docs/standards/` (`spec-format.md`, `adr-format.md` (MADR), `definition-of-done.md`, `checks.md`, `coding-standards.md`), `docs/lab-1/audit.md`.
 
@@ -36,6 +36,7 @@ F1–F5 are designed here (data model, state updates in `docs/ARCHITECTURE.md`) 
 - [ ] **AC8** `docs/standards/` contains the five files listed in Design.
 - [ ] **AC9** `docs/lab-1/audit.md` checks the code structure against this spec and names the top-3 unnecessary or wrong dependencies with evidence.
 - [ ] **AC10** `README.md` describes the idea and how to run the app and checks; `git ls-files` lists no `node_modules/`, `dist/` or `.env`.
+- [ ] **AC11** pre-commit judges the staged content only: a file staged with a lint or format error is rejected even if the working-tree copy was fixed afterwards; a clean staged file is accepted even if its working-tree copy has an unstaged error; the hook never modifies or stashes the working tree.
 
 ## Non-goals
 - Event, seat and booking endpoints; hold/confirm/cancel/expiry logic; enforcing the no-double-booking invariant (later labs).
