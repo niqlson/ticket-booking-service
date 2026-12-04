@@ -15,7 +15,7 @@ npm run check
 | `typecheck` | `tsc --noEmit`, strict | Types compile, including tests and config |
 | `depcruise` | dependency-cruiser, `.dependency-cruiser.cjs` | Layer and module rules, no cycles, no devDependencies in `src/` (rules: [ARCHITECTURE.md](../ARCHITECTURE.md#principles)) |
 | `prisma:validate` | Prisma | `prisma/schema.prisma` is valid |
-| `test` | Jest | The smoke test boots the app on Fastify and calls `GET /health` |
+| `test` | Jest | The smoke test, the prototype API tests, the logging tests, and `test/dependency-rules.spec.ts`: it runs the dependency-cruiser config on a throwaway project and requires every rule to fire on a file that breaks it |
 | `build` | `tsc -p tsconfig.build.json` | The production build compiles |
 
 ## Git hooks
@@ -34,7 +34,6 @@ A failing hook blocks the commit or push. Do not bypass it with `--no-verify`.
 - Markdown formatting and links.
 - No CI pipeline in Lab 1, so nothing runs on the server side yet; the hooks and `npm run check` are local.
 - Test coverage has no threshold.
-- That each dependency rule fails on a violation: the rules are configured and run in Lab 1, the proof is a Lab 2 task.
 
 ## Adding a check
 

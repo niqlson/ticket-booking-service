@@ -58,14 +58,14 @@ Solid boxes exist; in the prototype `EventsRepository` and `BookingsRepository` 
 | --- | --- |
 | Calls go downward only: controller → service → repository | dependency-cruiser: `controller-not-to-repository`, `service-not-to-controller`, `repository-not-upward` |
 | Only repositories use Prisma (`infra/prisma` itself excepted); module files reach it only through `PrismaModule`, never the client, the Prisma packages or `PrismaService` | dependency-cruiser: `prisma-only-in-repositories`, `module-files-prisma-via-prisma-module` |
-| A feature module uses another one only through its service or module file | dependency-cruiser: `module-boundary` |
+| A folder under `src/` uses another feature module only through its service or module file; every folder counts as a feature module except the shared ones (`common`, `infra`, `fixtures`, `generated`), which may not reach into a module either | dependency-cruiser: `module-boundary` |
 | No circular imports (so `bookings` → `events` stays one-way) | dependency-cruiser: `no-circular` |
 | `src/` never imports devDependencies | dependency-cruiser: `not-to-dev-dep` |
 | Strict types, no unsafe `any`, no floating promises | `tsc --noEmit` (strict) and ESLint type-checked rules |
 | `/health` and the build need no database | `npm run check` runs with no database; smoke test boots the app |
 | The Prisma schema stays valid | `prisma validate` in `npm run check` |
 
-All of these run in `npm run check` ([standards/checks.md](standards/checks.md)). The rules are configured in Lab 1; proving that each one fails on a violation needs real layers and is a Lab 2 non-goal.
+All of these run in `npm run check` ([standards/checks.md](standards/checks.md)). Lab 2 proves that each dependency rule fires: `test/dependency-rules.spec.ts` runs the config on a throwaway project that has one violating file per rule, and fails if a rule has none.
 
 ## Data model
 

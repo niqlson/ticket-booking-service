@@ -19,7 +19,7 @@ Each feature module uses three layers, named by file suffix:
 
 Calls go downward only **(enforced)**. A controller never calls a repository; Prisma is used in repositories only **(enforced)**. A module file lists `PrismaModule` in its imports and nothing else from Prisma: not the generated client, not the `@prisma/*` packages, not `PrismaService` **(enforced)**. A repository gets `PrismaService` injected. Another feature module is used only through its service or module file **(enforced)**. No circular imports **(enforced)**. A module with no logic (`health`) may stop at the controller.
 
-When a new feature module is added, add its folder name to `FEATURE_MODULES` in `.dependency-cruiser.cjs`, or the module-boundary rule will not cover it.
+Every folder directly under `src/` is a feature module, and `module-boundary` covers it with no config change. A folder that all modules share (today `common`, `infra`, `fixtures`, `generated`) must be listed in `SHARED_FOLDERS` in `.dependency-cruiser.cjs`; otherwise importing from it is reported as a violation.
 
 ## HTTP and data
 
