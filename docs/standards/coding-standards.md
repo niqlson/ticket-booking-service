@@ -24,6 +24,7 @@ Every folder directly under `src/` is a feature module, and `module-boundary` co
 ## HTTP and data
 
 - The user is the string in the `X-User-Id` header. There is no authentication and no users table.
+- Time columns are `timestamptz` (`@db.Timestamptz(3)`), never `timestamp`. Every Prisma client is built with `createPgAdapter` (UTC sessions), never with `new PrismaPg(...)` directly: the adapter assumes UTC, so a session in another zone shifts every time by its offset.
 - Ids are UUIDs. Tables and columns are snake_case in the database (`@@map`, `@map`) and camelCase in code.
 - `GET /health` never touches the database.
 - A change to `prisma/schema.prisma` updates the data model in `docs/ARCHITECTURE.md` in the same commit.

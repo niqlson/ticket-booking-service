@@ -27,7 +27,7 @@ npm run db:up
 npm run test:db
 ```
 
-`db:up` starts the Postgres 17 from `docker-compose.yml` on host port `55432`. `test:db` runs `test/**/*.db.spec.ts` with `jest.db.config.js`. Each spec file creates its own throwaway database (`tb_test_<random>`), applies the committed migrations with `prisma migrate deploy`, seeds the fixture, and drops the database when it finishes. `TEST_DATABASE_URL` points the tests at another server (default `postgresql://postgres:postgres@localhost:55432/postgres`). For the development database: `npm run db:migrate`, then `npm run db:seed` (both read `DATABASE_URL`).
+`db:up` starts the Postgres 17 from `docker-compose.yml` on host port `55432`. `test:db` runs `test/**/*.db.spec.ts` with `jest.db.config.js`. Each spec file creates its own throwaway database (`tb_test_<random>`), applies the committed migrations with `prisma migrate deploy`, seeds the fixture, and drops the database when it finishes. The throwaway database is set to `America/Los_Angeles` and the test process runs with `TZ=Pacific/Kiritimati`, so a dependence on either zone fails a test (AC14). `TEST_DATABASE_URL` points the tests at another server (default `postgresql://postgres:postgres@localhost:55432/postgres`). For the development database: `npm run db:migrate`, then `npm run db:seed` (both read `DATABASE_URL`).
 
 ## Git hooks
 

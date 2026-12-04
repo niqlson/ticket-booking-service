@@ -19,7 +19,7 @@ Lab 1 built `app`, `health` and `infra/prisma` ([lab-1/spec.md](lab-1/spec.md)).
 | `infra/logging` | pino logger whose mixin adds `processId` and `userId` from the request context to every line; `AppLogger` makes Nest's own logs and `new Logger(...)` use it; hooks log each request and response | `infra/context` |
 | `infra/clock` | `Clock`, so tests can move time | none |
 | `fixtures` | Static events and seats for the prototype (and the seed later); imports nothing | none |
-| `infra/prisma` | `PrismaService` (Prisma client with the `pg` adapter); does not connect at startup | `generated/prisma`, PostgreSQL |
+| `infra/prisma` | `PrismaService` (Prisma client with the `pg` adapter, built by `createPgAdapter` so sessions run in UTC); the seed; does not connect at startup | `generated/prisma`, PostgreSQL |
 | `generated/prisma` | Prisma client generated from `prisma/schema.prisma` by `prisma generate`; gitignored | none |
 
 Dependencies point one way: `bookings` → `events`, never back. Seat availability depends on bookings, so the seat-map read belongs to `bookings`.
@@ -69,7 +69,7 @@ All of these run in `npm run check` ([standards/checks.md](standards/checks.md))
 
 ## Data model
 
-Exactly three tables (Prisma models `Event`, `Seat`, `Booking`, mapped to snake_case tables and columns). `userId` is a plain string from the header: there is no users table.
+Exactly three tables (Prisma models `Event`, `Seat`, `Booking`, mapped to snake_case tables and columns). `userId` is a plain string from the header: there is no users table. Every `datetime` below is a `timestamptz` column, and every application connection runs in UTC (`createPgAdapter` in `infra/prisma`: Prisma's pg adapter reads and writes times as UTC), so expiry does not depend on the database or process time zone.
 
 ```mermaid
 erDiagram
