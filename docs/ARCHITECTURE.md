@@ -122,3 +122,6 @@ The user is always the `X-User-Id` value. A seat is **free** when it has no book
 
 - [ADR 0001: NestJS with the Fastify adapter](adr/0001-nestjs-fastify.md)
 - [ADR 0002: Prisma for data access](adr/0002-prisma.md)
+- [ADR 0003: Passing the request context with AsyncLocalStorage](adr/0003-request-context-async-local-storage.md)
+- [ADR 0004: Preventing double booking with a row lock and a partial unique index](adr/0004-preventing-double-booking.md)
+- [ADR 0005: PostgreSQL as the database](adr/0005-postgresql.md)
