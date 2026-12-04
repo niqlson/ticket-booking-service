@@ -1,6 +1,6 @@
 # Lab 1 audit
 
-Two questions: does the code structure match `spec.md`, and which dependencies are unnecessary or wrong. Nothing below was fixed in this audit; the author decides what to change.
+Two questions: does the code structure match `spec.md`, and which dependencies are unnecessary or wrong. Findings are reported as found at commit `62fb1fd`. The author's decision on each is recorded under it.
 
 ## Method
 
@@ -36,7 +36,8 @@ The module graph from `depcruise` has these edges between modules: `app` → `he
 - **Evidence:** `npm ls --omit=dev effect` shows `@prisma/client → prisma → @prisma/config → effect@3.20.0`. `npm audit --omit=dev` reports 3 high-severity findings (ReDoS in `effect` ≤ 3.22.0), all on that chain. `node_modules/prisma` is 41 MB, `@prisma/client` 73 MB; the production tree has 224 packages besides the project.
 - **Why it is there:** a deliberate decision of the author: `prisma migrate deploy` needs the CLI in production. `@prisma/client` pulls `prisma` in as well, so the CLI is in the production tree either way ([`1579e77`](../../ai/lab-1/02-scaffold.md)).
 - **Cost:** a vulnerable package in the production image that the running service never uses.
-- **Options:** (a) keep and accept until Prisma updates its pin; (b) add an npm `overrides` entry for `effect` to a patched version (3.22.6 exists; `@prisma/config` pins 3.20.0 exactly, so this needs a check that the CLI still works); (c) run migrations from a separate stage or image and keep the CLI out of the runtime image. Not decided here.
+- **Options:** (a) keep and accept until Prisma updates its pin; (b) add an npm `overrides` entry for `effect` to a patched version (3.22.6 exists; `@prisma/config` pins 3.20.0 exactly, so this needs a check that the CLI still works); (c) run migrations from a separate stage or image and keep the CLI out of the runtime image.
+- **Decision (author):** the vulnerability risk is accepted for now; nothing changed.
 
 ### 2. `PrismaModule` is wired into `AppModule` but nothing uses it
 
@@ -44,6 +45,7 @@ The module graph from `depcruise` has these edges between modules: `app` → `he
 - **Why it is there:** the spec names `infra/prisma` as a module, so this follows the spec; but the dependency is premature.
 - **Cost:** startup work and an installed driver for no Lab 1 behavior; the dependency is declared at the app level, not by the modules that need it, which also differs from `ARCHITECTURE.md` (it lists `events` and `bookings` as depending on `infra/prisma`).
 - **Option:** import `PrismaModule` from the feature modules when their repositories are added, and drop it from `AppModule`.
+- **Decision (author):** leave it as is.
 
 ### 3. The Prisma rule exempts every module file
 
@@ -51,6 +53,7 @@ The module graph from `depcruise` has these edges between modules: `app` → `he
 - **Why it is there:** the exception was added so `AppModule` could import `PrismaModule`. It is wider than that need, and it makes a wrong dependency edge (module file → generated client) invisible to a check that is supposed to guard it.
 - **Cost:** the "Prisma only in repositories" principle in `ARCHITECTURE.md` is weaker than it reads.
 - **Option:** allow module files to import only `src/infra/prisma/prisma.module.ts`, not `src/generated/prisma` or the `@prisma/*` packages.
+- **Decision (author):** fix now. Spec first (`069f750`), then the new rule `module-files-prisma-via-prisma-module` (`ecb21cf`). All three bad imports (generated client, `@prisma/adapter-pg`, `PrismaService`) are now reported for a module file; importing `PrismaModule` is allowed. Verifying it exposed a second bug in the rules: `repository-not-upward` also flagged a repository importing `PrismaService` (its file name ends in `.service.ts`), which would have failed `npm run check` for the first real repository. Fixed in `0bfbced`.
 
 ## Looks unused, is not
 
