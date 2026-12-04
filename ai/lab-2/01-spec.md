@@ -138,3 +138,13 @@ Prompt 2 (intent paragraph, hand-written, answer 0 below):
 | 2 | AC8 and Design implied `/health` works without a DB in general, but the real app exits at startup without one (Design, Failures) | `/health` without a DB only in the smoke test with a stub `PrismaService` | `9f061cf` |
 | 3 | No criterion for a unique violation on the partial index: it would surface as `500` | Design maps `23505` to `409 SEAT_TAKEN`, not retried; new AC13 with a `test:db` test and a unit test | `e86fa58` |
 | 4 | Spec over one page | Light wording trim (983 → 962 words) | `185315b` |
+
+### Round 2 (after the AI's summary of the first round of fixes)
+> First AC13, would be great if you don't put a test-only bypass of the lock into production code. What you can do is test the repository insert against an active booking seat, then the real unique violation comes back as a 409 code. You can keep the unit test with the fake repository too.
+>
+> The spec is too big. Try cutting it to 800.
+
+| # | What was wrong (against which spec item) | Fix | Commit |
+| - | ---------------------------------------- | --- | ------ |
+| 5 | AC13 forced the violation "by inserting past the lock", which needs a test-only lock bypass in production code | AC13 now calls the repository insert directly on a seat with an active booking, so the real `23505` comes back as `SeatTaken` → `409`; the fake-repository unit test stays; the spec forbids a test-only bypass in production code | `90dfd5c` |
+| 6 | Spec over one page (962 words) | Cut to 795 words (`wc -w`) by removing repeated text between Design and the ACs and shortening wording. Dropped sentences: the seat-map query count in Design (AC9 covers it) and the "(own booking)" note on `GET /bookings/:id` | `46c83f5` |
