@@ -24,7 +24,13 @@ Commit `96104a5` (`feat(infra): scaffold NestJS on Fastify with Prisma and GET /
 Verification:
 - `env -u DATABASE_URL npm run check` exits 0: the schema is valid, 1 test passes, the build succeeds.
 - `PORT=3999 node dist/main.js` then `curl /health` returns `HTTP/1.1 200` with `{"status":"ok"}`, with no database.
-- Noted for the audit (AC9): `npm audit` reports 3 high-severity findings in `effect` through `prisma → @prisma/config`, which is Prisma's CLI config loader, not app runtime code. The only fix npm offers is downgrading to Prisma 6.12.
+- Noted for the audit (AC9): `npm audit` reports 3 high-severity findings in `effect` through `prisma → @prisma/config`. The only fix npm offers is downgrading to Prisma 6.12. ~~This is Prisma's CLI config loader, not app runtime code.~~ **Wrong, corrected below:** `effect` is in the production install (see feedback 2).
 
-## My feedback
-_Pending review._
+## My feedback (verbatim)
+> I accept all scaffold choices. Move prisma into dependencies. Migrations wont work in production without prisma cli.
+> The audit note about effect is wrong. The effect package  ends up in production, but not directly, so npm audit --omit=dev still flags it.
+
+| # | What was wrong | Fix | Commit |
+| - | -------------- | --- | ------ |
+| 1 | `prisma` was in `devDependencies`, so a production install without dev deps has no Prisma CLI and `prisma migrate deploy` cannot run (a later lab, but the dependency placement is decided now) | Moved to `dependencies` | `1579e77` |
+| 2 | My audit note said `effect` was CLI-only, not runtime. Checked with `npm ls --omit=dev effect`: it is a transitive production dependency (`@prisma/client → prisma → @prisma/config → effect`), which is why `npm audit --omit=dev` flags it. The 3 high findings count for the production audit in AC9. | Note corrected here; the dependency stays because it is part of Prisma 7.10.1 | this log commit |
