@@ -18,6 +18,17 @@ npm run check
 | `test` | Jest | The smoke test, the prototype API tests, the logging tests, and `test/dependency-rules.spec.ts`: it runs the dependency-cruiser config on a throwaway project and requires every rule to fire on a file that breaks it |
 | `build` | `tsc -p tsconfig.build.json` | The production build compiles |
 
+## Database tests
+
+Not part of `check`, which needs no database.
+
+```bash
+npm run db:up
+npm run test:db
+```
+
+`db:up` starts the Postgres 17 from `docker-compose.yml` on host port `55432`. `test:db` runs `test/**/*.db.spec.ts` with `jest.db.config.js`. Each spec file creates its own throwaway database (`tb_test_<random>`), applies the committed migrations with `prisma migrate deploy`, seeds the fixture, and drops the database when it finishes. `TEST_DATABASE_URL` points the tests at another server (default `postgresql://postgres:postgres@localhost:55432/postgres`). For the development database: `npm run db:migrate`, then `npm run db:seed` (both read `DATABASE_URL`).
+
 ## Git hooks
 
 Plain scripts in `.githooks/`, enabled by the `prepare` script (`git config core.hooksPath .githooks`), so `npm ci` installs them. No hook manager, no extra dependency.
@@ -31,6 +42,7 @@ A failing hook blocks the commit or push. Do not bypass it with `--no-verify`.
 
 ## Not checked
 
+- The database tests (`npm run test:db`): they need PostgreSQL, so neither `check` nor the hooks run them.
 - Markdown formatting and links.
 - No CI pipeline in Lab 1, so nothing runs on the server side yet; the hooks and `npm run check` are local.
 - Test coverage has no threshold.

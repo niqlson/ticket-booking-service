@@ -97,7 +97,7 @@ erDiagram
   }
 ```
 
-Invariant (enforced in a later lab): per seat, at most one booking that is `CONFIRMED` or `HELD` with `expiresAt` in the future.
+Invariant: per seat, at most one booking that is `CONFIRMED` or `HELD` with `expiresAt` in the future. The database enforces the part that does not depend on time: the partial unique index `bookings_active_seat_key` on `bookings(seat_id)` where `status IN ('HELD', 'CONFIRMED')`. A hold past `expiresAt` stays `HELD` until something sets it to `EXPIRED`, so the hold transaction does that for the seat before it inserts.
 
 ```mermaid
 stateDiagram-v2
