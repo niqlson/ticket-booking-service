@@ -16,6 +16,7 @@ Lab 1 built `app`, `health` and `infra/prisma` ([lab-1/spec.md](lab-1/spec.md)).
 | `bookings` | Seat map, hold, confirm, cancel, expiry; `POST /bookings`, `GET /bookings/:id`, `GET /events/:id/seats` | `events` (through `EventsService`), `common`, `infra/context`, `infra/clock` |
 | `common` | Domain errors and the one global exception filter; the UUID pattern | `infra/context` (the filter reads the process id) |
 | `infra/context` | Request context in `AsyncLocalStorage` (`processId`, `userId`), the Fastify `onRequest` hook that sets it, `UserRequiredGuard` (401 without `X-User-Id`) | `common` |
+| `infra/logging` | pino logger whose mixin adds `processId` and `userId` from the request context to every line; `AppLogger` makes Nest's own logs and `new Logger(...)` use it; hooks log each request and response | `infra/context` |
 | `infra/clock` | `Clock`, so tests can move time | none |
 | `fixtures` | Static events and seats for the prototype (and the seed later); imports nothing | none |
 | `infra/prisma` | `PrismaService` (Prisma client with the `pg` adapter); does not connect at startup | `generated/prisma`, PostgreSQL |
@@ -49,7 +50,7 @@ flowchart LR
   class db planned
 ```
 
-Solid boxes exist; in the prototype `EventsRepository` and `BookingsRepository` are in-memory and `PrismaService` is not used. The dashed box is planned. Services read the user and the process id from `RequestContext` instead of taking them as parameters. Any error thrown below a controller reaches the one global exception filter. `HealthController` answers without calling anything below it.
+Solid boxes exist; in the prototype `EventsRepository` and `BookingsRepository` are in-memory and `PrismaService` is not used. The dashed box is planned. Services read the user and the process id from `RequestContext` instead of taking them as parameters. Every log line written while a request is handled carries its `processId` (the pino mixin reads the same context). Any error thrown below a controller reaches the one global exception filter. `HealthController` answers without calling anything below it.
 
 ## Principles
 
