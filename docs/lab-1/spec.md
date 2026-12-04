@@ -1,0 +1,42 @@
+# Lab 1 spec: foundation and application structure
+
+## Goal
+Users book event seats over an HTTP API: open an event, look at the seat map, hold a seat for a few minutes, then confirm or cancel. The core rule: two users never end up with the same seat. Lab 1 builds no booking logic. It lays the foundation (NestJS on Fastify with Prisma answering `GET /health`, the data schema, architecture docs, standards, an ADR, git hooks), and is done when `npm run check` passes.
+
+## Scenarios
+- **F1** View an event and its seat map (which seats are free).
+- **F2** Hold a free seat: a `HELD` booking with `expiresAt` a few minutes ahead.
+- **F3** Confirm own hold before it expires: `HELD → CONFIRMED`.
+- **F4** Cancel own hold or booking: `→ CANCELLED`.
+- **F5** An unconfirmed hold passes `expiresAt`: `HELD → EXPIRED`, the seat is free again.
+- **F0 (Lab 1)** `GET /health` answers that the service is up.
+
+F1–F5 are designed here (data model, state updates in `docs/ARCHITECTURE.md`) but implemented in later labs.
+
+## Design
+- **Stack:** TypeScript (strict), Node 24, npm, NestJS with the Fastify adapter, Prisma with PostgreSQL. Rationale: `docs/adr/0001-nestjs-fastify-prisma.md`.
+- **Identity:** no login. The user is the string from the `X-User-Id` request header.
+- **Modules:** `health` (`GET /health`), `infra/prisma` (`PrismaService`; does not connect at startup), `events` and `bookings` (empty Nest modules in Lab 1). Inside a module, layers are `domain / application / infrastructure / http`. `domain` imports no framework code (`@nestjs/*`, `@prisma/client`, `fastify`). A module uses another module only through that module's public `application` API. dependency-cruiser enforces these rules.
+- **Data model (Prisma, exactly three tables):** `Event` (id, name, startsAt); `Seat` (id, eventId, label; label unique per event); `Booking` (id, seatId, userId string, status `HELD | CONFIRMED | CANCELLED | EXPIRED`, expiresAt, timestamps). One seat per booking; no users table.
+- **Invariant (enforced in a later lab):** per seat, at most one booking that is `CONFIRMED` or `HELD` with `expiresAt` in the future.
+- **Health:** `GET /health` returns `200 {"status":"ok"}` without touching the database.
+- **Git hooks:** plain scripts in `.githooks/`; the npm `prepare` script sets `git config core.hooksPath .githooks` (no hook-manager dependency). pre-commit: format check, lint, typecheck. pre-push: tests, build.
+- **Tooling:** ESLint (typescript-eslint), Prettier, Jest, dependency-cruiser. `npm run check` runs format check, lint, typecheck, dependency-cruiser, `prisma validate`, tests, build.
+- **Docs:** `README.md` (idea, how to run), `docs/ARCHITECTURE.md`, `docs/standards/` (`spec-format.md`, `adr-format.md` (MADR), `definition-of-done.md`, `checks.md`, `coding-standards.md`), `docs/lab-1/audit.md`.
+
+## Acceptance criteria
+- [ ] **AC1** `npm run check` exits 0 on a clean clone after `npm ci`, with no database running.
+- [ ] **AC2** The app starts on the Fastify adapter and `GET /health` returns `200` with body `{"status":"ok"}`; a Jest smoke test asserts this and runs in `npm run check`.
+- [ ] **AC3** `prisma/schema.prisma` defines exactly three models `Event`, `Seat`, `Booking` with the fields and status enum above; `npx prisma validate` passes.
+- [ ] **AC4** After `npm ci`, `git config core.hooksPath` prints `.githooks`; a commit containing a lint or format error is rejected by pre-commit; pre-push runs tests and build and blocks on failure.
+- [ ] **AC5** dependency-cruiser fails `npm run check` when `domain` imports a framework package or when one module imports another module's non-public files.
+- [ ] **AC6** `docs/ARCHITECTURE.md` has: overview, modules table, Mermaid interaction diagram, principles with how they are enforced, Mermaid ER diagram matching `schema.prisma`, state updates for F1–F5, links to ADRs.
+- [ ] **AC7** `docs/adr/0001-nestjs-fastify-prisma.md` follows MADR and lists only the options actually considered: Nest+Express, Nest+Fastify, plain Fastify; Prisma, TypeORM, Drizzle, raw SQL.
+- [ ] **AC8** `docs/standards/` contains the five files listed in Design.
+- [ ] **AC9** `docs/lab-1/audit.md` checks the code structure against this spec and names the top-3 unnecessary or wrong dependencies with evidence.
+- [ ] **AC10** `README.md` describes the idea and how to run the app and checks; `git ls-files` lists no `node_modules/`, `dist/` or `.env`.
+
+## Non-goals
+- Event, seat and booking endpoints; hold/confirm/cancel/expiry logic; enforcing the no-double-booking invariant (later labs).
+- Hold duration value (configurable, set in the booking lab).
+- Real authentication, CI pipeline, docker-compose, a running database and migrations (later labs).
