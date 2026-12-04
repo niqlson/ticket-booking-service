@@ -22,7 +22,7 @@ Same F1–F5 as [Lab 1](../lab-1/spec.md); `X-User-Id` is required on every endp
 ## Acceptance criteria
 - [ ] **AC1** Prototype: with no database, a Jest test drives F1–F5 through the HTTP API on in-memory repositories (committed before the Prisma step); the same scenarios pass against Postgres in `npm run test:db`.
 - [ ] **AC2** Error cases return the codes above: missing header `401`; foreign booking `403`; unknown or malformed id `404`/`400`; taken seat, wrong state, expired confirm `409`; the response body has `processId`.
-- [ ] **AC3** 20 parallel `POST /bookings` for one seat give exactly one `201` and 19 `409`, and one active booking row (`npm run test:db`).
+- [ ] **AC3** 20 parallel `POST /bookings` for one seat, each with a different `X-User-Id` (the same user would get an idempotent `200`, AC5), give exactly one `201` and 19 `409`, and one active booking row (`npm run test:db`).
 - [ ] **AC4** A direct `INSERT` of a second `HELD` or `CONFIRMED` row for a seat is rejected by the index; a hold on a seat whose previous hold expired succeeds and the old row ends `EXPIRED`.
 - [ ] **AC5** Idempotent repeats (hold, confirm, cancel) return `200` with the same booking and change no row beyond the first call.
 - [ ] **AC6** Every log line of a request, including DB operation lines, has that request's `processId`; two concurrent requests never share one; the response has `X-Request-Id`.
