@@ -16,6 +16,7 @@
 - Never amend or rewrite git history. Only add new commits or use git revert.
 - Keep changes minimal and strictly scoped to the current lab and spec.md.
 - Do not push, merge, or open PRs unless I ask.
+- One commit per logical step that works on its own (e.g. one tool with its config, scripts and the fixes it needs). Every commit passes npm run check.
 
 ## Working Process
 - Start with the spec: Ask clarifying questions first (each with a suggested default) and wait for my answers. Write docs/lab-<N>/spec.md (max 1 page) strictly from my input and commit it before writing any code.
