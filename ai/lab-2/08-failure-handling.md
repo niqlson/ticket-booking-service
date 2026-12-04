@@ -33,4 +33,10 @@ Decisions I made that the spec does not state, to confirm at review:
 Not done yet: the N+1 check (AC9), ADRs, audit, README, ticking the ACs.
 
 ## My feedback (verbatim)
-(none yet)
+> All 4 choices are accepted. When db isn't accepting connections, requests should return 503 instead of 500, so add a test for that too.
+
+| # | What was wrong (against which spec item) | Fix | Commit |
+| - | ---------------------------------------- | --- | ------ |
+| 1 | Design "Failures" and AC8: a database closed to connections (SQLSTATE `55000`, "not currently accepting connections") gave `500`, not `503 DB_UNAVAILABLE` | `isUnavailable` accepts `55000` with that message only (the code is generic); unit test of the classifier and an HTTP test in `test:db` on a database closed with `ALLOW_CONNECTIONS false` (503, error line with code `55000`, `200` after reopening). Seen failing without the fix: `500` | `f3f5eed` |
+
+The four choices (3 retries after the first attempt, statement timeout gives 503 with no retry, a wrong password mid-request stays 500, DB lines at `info`) are accepted and need no change.
