@@ -50,9 +50,10 @@ Bad:
 - No Fastify experience: friction is likely (request and reply objects differ from Express, Express-only middleware needs Fastify equivalents, tests use `app.inject`).
 - The performance reason is unverified for this workload. A seat-booking API may be limited by the database, not the HTTP server.
 - Prisma needs a generate step (`postinstall`, generated code in `src/generated/`) and the Prisma CLI in production for migrations, so `prisma` is a production dependency. This pulls in transitive packages, among them `effect` with open high-severity advisories (see [audit](../lab-1/audit.md)).
-- Prisma's schema cannot express a partial unique index. The no-double-booking invariant will likely need a hand-written SQL migration or a raw query, to be decided in the booking lab.
+- Partial unique indexes, a candidate for the no-double-booking invariant, are available in Prisma 7.10.1 only as a preview feature (`previewFeatures = ["partialIndexes"]`). Checked with `prisma validate`: `@@unique(..., where: ...)` is rejected without the flag and accepted with it. A preview feature can change or be removed between versions.
+- A partial index can cover only the part of the invariant that does not depend on time (for example at most one `CONFIRMED` booking per seat). A `HELD` booking whose `expiresAt` is still in the future cannot be an index predicate, because PostgreSQL requires index predicates to be immutable. That part needs a transaction or locking. How the invariant is enforced is decided in the booking lab.
 
-Revisit if the Fastify adapter keeps causing friction or a measurement shows no latency gain, or if the invariant ends up mostly in raw SQL.
+Revisit if the Fastify adapter keeps causing friction or a measurement shows no latency gain, if the `partialIndexes` preview feature is changed or removed, or if the invariant ends up mostly in raw SQL.
 
 ## Pros and cons of the options
 
@@ -74,7 +75,7 @@ Revisit if the Fastify adapter keeps causing friction or a measurement shows no 
 ### 4. Prisma (chosen)
 
 - Good: already used; schema and generated types preferred; validates and generates without a database.
-- Bad: generate step and generated code in the repository tree; CLI needed in production; no partial indexes in the schema.
+- Bad: generate step and generated code in the repository tree; CLI needed in production; partial indexes only as a preview feature.
 
 ### 5. TypeORM
 
