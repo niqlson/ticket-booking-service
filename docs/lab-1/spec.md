@@ -1,7 +1,7 @@
 # Lab 1 spec: foundation and application structure
 
 ## Goal
-Users book event seats over an HTTP API: open an event, look at the seat map, hold a seat for a few minutes, then confirm or cancel. The core rule: two users never end up with the same seat. Lab 1 builds no booking logic. It lays the foundation (NestJS on Fastify with Prisma answering `GET /health`, the data schema, architecture docs, standards, an ADR, git hooks), and is done when `npm run check` passes.
+Users book event seats over an HTTP API: open an event, look at the seat map, hold a seat for a few minutes, then confirm or cancel. The core rule: two users never end up with the same seat. Lab 1 builds no booking logic. It lays the foundation (NestJS on Fastify with Prisma answering `GET /health`, the data schema, architecture docs, standards, ADRs, git hooks), and is done when `npm run check` passes.
 
 ## Scenarios
 - **F1** View an event and its seat map (which seats are free).
@@ -14,7 +14,7 @@ Users book event seats over an HTTP API: open an event, look at the seat map, ho
 F1–F5 are designed here (data model, state updates in `docs/ARCHITECTURE.md`) but implemented in later labs.
 
 ## Design
-- **Stack:** TypeScript (strict), Node 24, npm, NestJS with the Fastify adapter, Prisma with PostgreSQL. Rationale: `docs/adr/0001-nestjs-fastify-prisma.md`.
+- **Stack:** TypeScript (strict), Node 24, npm, NestJS with the Fastify adapter, Prisma with PostgreSQL. Rationale: `docs/adr/0001-nestjs-fastify.md` (framework) and `docs/adr/0002-prisma.md` (data access).
 - **Identity:** no login. The user is the string from the `X-User-Id` request header.
 - **Modules:** `health` (`GET /health`), `infra/prisma` (`PrismaService`; does not connect at startup), `events` and `bookings` (empty Nest modules in Lab 1).
 - **Layered architecture (not DDD):** controller → service → repository. Controllers handle HTTP and call only services; services hold the logic and call repositories; repositories are the only code that uses Prisma (module files reach it only through `PrismaModule`, never the client or its packages). Calls go only downward. A module uses another module only through its exported service. dependency-cruiser enforces these rules.
@@ -32,7 +32,7 @@ F1–F5 are designed here (data model, state updates in `docs/ARCHITECTURE.md`) 
 - [x] **AC4** After `npm ci`, `git config core.hooksPath` prints `.githooks`; a commit containing a lint or format error is rejected by pre-commit; pre-push runs tests and build and blocks on failure.
 - [x] **AC5** dependency-cruiser is configured with the layer and module rules from Design and runs as part of `npm run check`.
 - [x] **AC6** `docs/ARCHITECTURE.md` has: overview, modules table, Mermaid interaction diagram, principles with how they are enforced, Mermaid ER diagram matching `schema.prisma`, state updates for F1–F5, links to ADRs.
-- [x] **AC7** `docs/adr/0001-nestjs-fastify-prisma.md` follows MADR and lists only the options actually considered: Nest+Express, Nest+Fastify, plain Fastify; Prisma, TypeORM, Drizzle, raw SQL.
+- [x] **AC7** Two ADRs follow MADR and list only the options actually considered: `docs/adr/0001-nestjs-fastify.md` (Nest+Express, Nest+Fastify, plain Fastify) and `docs/adr/0002-prisma.md` (Prisma, TypeORM, Drizzle, raw SQL).
 - [x] **AC8** `docs/standards/` contains the five files listed in Design.
 - [x] **AC9** `docs/lab-1/audit.md` checks the code structure against this spec and names the top-3 unnecessary or wrong dependencies with evidence.
 - [x] **AC10** `README.md` describes the idea and how to run the app and checks; `git ls-files` lists no `node_modules/`, `dist/` or `.env`.
