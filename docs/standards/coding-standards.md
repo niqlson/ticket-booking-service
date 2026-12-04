@@ -17,7 +17,7 @@ Each feature module uses three layers, named by file suffix:
 - `*.service.ts`: business rules. Calls repositories and other modules' services.
 - `*.repository.ts`: the only place that uses Prisma. Returns data, no business rules.
 
-Calls go downward only **(enforced)**. A controller never calls a repository; Prisma is used in repositories only **(enforced)**. Another feature module is used only through its service or module file **(enforced)**. No circular imports **(enforced)**. A module with no logic (`health`) may stop at the controller.
+Calls go downward only **(enforced)**. A controller never calls a repository; Prisma is used in repositories only **(enforced)**. A module file lists `PrismaModule` in its imports and nothing else from Prisma: not the generated client, not the `@prisma/*` packages, not `PrismaService` **(enforced)**. A repository gets `PrismaService` injected. Another feature module is used only through its service or module file **(enforced)**. No circular imports **(enforced)**. A module with no logic (`health`) may stop at the controller.
 
 When a new feature module is added, add its folder name to `FEATURE_MODULES` in `.dependency-cruiser.cjs`, or the module-boundary rule will not cover it.
 

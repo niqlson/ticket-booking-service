@@ -51,7 +51,7 @@ Solid boxes exist in Lab 1. Dashed boxes are planned. `HealthController` answers
 | Rule | Enforced by |
 | --- | --- |
 | Calls go downward only: controller → service → repository | dependency-cruiser: `controller-not-to-repository`, `service-not-to-controller`, `repository-not-upward` |
-| Only repositories use Prisma (module wiring and `infra/prisma` itself excepted) | dependency-cruiser: `prisma-only-in-repositories` |
+| Only repositories use Prisma (`infra/prisma` itself excepted); module files reach it only through `PrismaModule`, never the client, the Prisma packages or `PrismaService` | dependency-cruiser: `prisma-only-in-repositories`, `module-files-prisma-via-prisma-module` |
 | A feature module uses another one only through its service or module file | dependency-cruiser: `module-boundary` |
 | No circular imports (so `bookings` → `events` stays one-way) | dependency-cruiser: `no-circular` |
 | `src/` never imports devDependencies | dependency-cruiser: `not-to-dev-dep` |
