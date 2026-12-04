@@ -13,18 +13,22 @@
     "start": "node dist/main.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "prisma:validate": "prisma validate",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
-    "check": "npm run format:check && npm run typecheck && npm run prisma:validate && npm test && npm run build"
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run prisma:validate && npm test && npm run build"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.19.4",
+    "eslint": "^10.16.0",
     "jest": "^30.5.2",
     "prettier": "^3.10.2",
     "ts-jest": "^29.4.15",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
