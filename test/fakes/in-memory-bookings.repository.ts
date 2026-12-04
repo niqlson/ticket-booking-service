@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { BookingsRepository } from './bookings.repository.js';
-import type { Booking, HoldInput, HoldOutcome } from './bookings.types.js';
+import { BookingsRepository } from '../../src/bookings/bookings.repository.js';
+import type { Booking, HoldInput, HoldOutcome } from '../../src/bookings/bookings.types.js';
 
 function isActive(booking: Booking, now: Date): boolean {
   return booking.status === 'CONFIRMED' || (booking.status === 'HELD' && booking.expiresAt > now);
 }
 
 /**
- * Prototype repository. Node runs one callback at a time and no method awaits between its check
+ * Test fake: the bookings repository in memory, with no database. Node runs one callback at a time and no method awaits between its check
  * and its write, so each method is atomic, as the SQL version is inside a transaction.
  */
 @Injectable()

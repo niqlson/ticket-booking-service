@@ -1,6 +1,7 @@
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from '../src/app.module.js';
 import { FIXTURE_EVENTS } from '../src/fixtures/events.fixture.js';
+import { withInMemoryRepositories } from './fakes/in-memory.js';
 import { createTestApp } from './helpers/create-app.js';
 
 const USER = { 'x-user-id': 'alice' };
@@ -9,7 +10,7 @@ describe('GET /events (prototype, static data)', () => {
   let app: NestFastifyApplication;
 
   beforeAll(async () => {
-    app = await createTestApp({ imports: [AppModule] });
+    app = await createTestApp({ imports: [AppModule] }, withInMemoryRepositories);
   });
 
   afterAll(async () => {

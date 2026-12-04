@@ -5,6 +5,7 @@ import type { Booking } from '../src/bookings/bookings.types.js';
 import { FIXTURE_EVENTS, FIXTURE_SEATS } from '../src/fixtures/events.fixture.js';
 import { AppLogger } from '../src/infra/logging/app-logger.js';
 import { createPino } from '../src/infra/logging/logger.js';
+import { withInMemoryRepositories } from './fakes/in-memory.js';
 import { createTestApp } from './helpers/create-app.js';
 import { LogCapture } from './helpers/log-capture.js';
 
@@ -13,7 +14,7 @@ describe('request logging', () => {
   let app: NestFastifyApplication;
 
   beforeAll(async () => {
-    app = await createTestApp({ imports: [AppModule] }, undefined, logs);
+    app = await createTestApp({ imports: [AppModule] }, withInMemoryRepositories, logs);
   });
 
   afterAll(async () => {

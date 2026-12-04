@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { FIXTURE_EVENTS, FIXTURE_SEATS } from '../fixtures/events.fixture.js';
-import { EventsRepository } from './events.repository.js';
-import type { Event, Seat } from './events.types.js';
+import { FIXTURE_EVENTS, FIXTURE_SEATS } from '../../src/fixtures/events.fixture.js';
+import { EventsRepository } from '../../src/events/events.repository.js';
+import type { Event, Seat } from '../../src/events/events.types.js';
 
-/** Prototype repository over the static fixture. */
+/** Test fake: the events repository over the static fixture, with no database. */
 @Injectable()
 export class InMemoryEventsRepository extends EventsRepository {
   list(): Promise<Event[]> {

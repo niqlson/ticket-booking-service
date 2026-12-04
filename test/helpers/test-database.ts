@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { PrismaClient } from '../../src/generated/prisma/client.js';
 import { createPgAdapter } from '../../src/infra/prisma/pg-adapter.js';
+import { PrismaService } from '../../src/infra/prisma/prisma.service.js';
 import { seedFixture } from '../../src/infra/prisma/seed-fixture.js';
 
 const run = promisify(execFile);
@@ -84,4 +85,15 @@ export async function databaseExists(name: string): Promise<boolean> {
   } finally {
     await admin.$disconnect();
   }
+}
+
+/** Points the app's PrismaService at a test database: it reads DATABASE_URL when it is built. */
+export function pointAppAt(db: TestDatabase): void {
+  process.env.DATABASE_URL = db.url;
+}
+
+/** A PrismaService (as the app builds it) connected to a test database. */
+export function prismaServiceFor(url: string): PrismaService {
+  process.env.DATABASE_URL = url;
+  return new PrismaService();
 }

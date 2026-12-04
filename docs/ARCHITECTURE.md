@@ -4,7 +4,7 @@
 
 A modular monolith: one NestJS application (Fastify adapter) split into feature modules, each with the same three layers: **controller → service → repository**. PostgreSQL is accessed through Prisma, and only repositories talk to Prisma. There is no authentication: the user is the string in the `X-User-Id` request header.
 
-Lab 1 built `app`, `health` and `infra/prisma` ([lab-1/spec.md](lab-1/spec.md)). Lab 2 ([lab-2/spec.md](lab-2/spec.md)) builds `events` and `bookings` first on an in-memory repository over a static fixture (the prototype), then on PostgreSQL. The dashed box in the diagram is the database, not wired yet.
+Lab 1 built `app`, `health` and `infra/prisma` ([lab-1/spec.md](lab-1/spec.md)). Lab 2 ([lab-2/spec.md](lab-2/spec.md)) builds `events` and `bookings` first on in-memory repositories over a static fixture (the prototype), then on PostgreSQL. The Prisma repositories are wired; the in-memory ones now live in `test/fakes/` and serve as test fakes.
 
 ## Modules
 
@@ -12,13 +12,13 @@ Lab 1 built `app`, `health` and `infra/prisma` ([lab-1/spec.md](lab-1/spec.md)).
 | --- | --- | --- |
 | `app` (`main.ts`, `AppModule`) | Starts Nest on the Fastify adapter and wires the modules | all modules |
 | `health` | `GET /health` liveness answer, no database access | none |
-| `events` | Events and their seats (read side): `GET /events` | `common`, `infra/context`, `fixtures` (prototype) |
-| `bookings` | Seat map, hold, confirm, cancel, expiry; `POST /bookings`, `GET /bookings/:id`, `GET /events/:id/seats` | `events` (through `EventsService`), `common`, `infra/context`, `infra/clock` |
+| `events` | Events and their seats (read side): `GET /events`; `PrismaEventsRepository` | `common`, `infra/context`, `infra/prisma` |
+| `bookings` | Seat map, hold, confirm, cancel, expiry; `POST /bookings`, `GET /bookings/:id`, `GET /events/:id/seats`; `PrismaBookingsRepository` (hold transaction, conditional updates) | `events` (through `EventsService`), `common`, `infra/context`, `infra/clock`, `infra/prisma` |
 | `common` | Domain errors and the one global exception filter; the UUID pattern | `infra/context` (the filter reads the process id) |
 | `infra/context` | Request context in `AsyncLocalStorage` (`processId`, `userId`), the Fastify `onRequest` hook that sets it, `UserRequiredGuard` (401 without `X-User-Id`) | `common` |
 | `infra/logging` | pino logger whose mixin adds `processId` and `userId` from the request context to every line; `AppLogger` makes Nest's own logs and `new Logger(...)` use it; hooks log each request and response | `infra/context` |
 | `infra/clock` | `Clock`, so tests can move time | none |
-| `fixtures` | Static events and seats for the prototype (and the seed later); imports nothing | none |
+| `fixtures` | Static events and seats: the seed data and the fixture of the in-memory test fakes; imports nothing | none |
 | `infra/prisma` | `PrismaService` (Prisma client with the `pg` adapter, built by `createPgAdapter` so sessions run in UTC); the seed; does not connect at startup | `generated/prisma`, PostgreSQL |
 | `generated/prisma` | Prisma client generated from `prisma/schema.prisma` by `prisma generate`; gitignored | none |
 
@@ -45,12 +45,9 @@ flowchart LR
   er --> prisma[PrismaService]
   br --> prisma
   prisma --> db[(PostgreSQL)]
-
-  classDef planned stroke-dasharray: 5 5
-  class db planned
 ```
 
-Solid boxes exist; in the prototype `EventsRepository` and `BookingsRepository` are in-memory and `PrismaService` is not used. The dashed box is planned. Services read the user and the process id from `RequestContext` instead of taking them as parameters. Every log line written while a request is handled carries its `processId` (the pino mixin reads the same context). Any error thrown below a controller reaches the one global exception filter. `HealthController` answers without calling anything below it.
+`EventsRepository` and `BookingsRepository` are abstract classes used as Nest tokens; the Prisma implementations are bound in the module files. Unit tests bind the in-memory fakes from `test/fakes/` instead. A hold runs as one transaction that locks the seat row (`SELECT ... FOR UPDATE`), expires the seat's old `HELD` rows and inserts; confirm, cancel and expire are single conditional `UPDATE ... RETURNING` statements. A unique violation on the partial index (`23505`, reported by Prisma as `P2010`) becomes `SeatTakenError`. Services read the user and the process id from `RequestContext` instead of taking them as parameters. Every log line written while a request is handled carries its `processId` (the pino mixin reads the same context). Any error thrown below a controller reaches the one global exception filter. `HealthController` answers without calling anything below it.
 
 ## Principles
 

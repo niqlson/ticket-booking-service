@@ -15,7 +15,7 @@ Each feature module uses three layers, named by file suffix:
 
 - `*.controller.ts`: HTTP only. Reads the request, calls one service, shapes the response. No business logic, no database access.
 - `*.service.ts`: business rules. Calls repositories and other modules' services.
-- `*.repository.ts`: the only place that uses Prisma. Returns data, no business rules.
+- `*.repository.ts`: the only place that uses Prisma. Returns data, no business rules. Raw SQL uses `$queryRaw`/`$executeRaw` tagged templates only, never string concatenation. In-memory repositories are test fakes in `test/fakes/`, checked against the same contract suite as the Prisma ones (`test/helpers/*-repository.contract.ts`).
 
 Calls go downward only **(enforced)**. A controller never calls a repository; Prisma is used in repositories only **(enforced)**. A module file lists `PrismaModule` in its imports and nothing else from Prisma: not the generated client, not the `@prisma/*` packages, not `PrismaService` **(enforced)**. A repository gets `PrismaService` injected. Another feature module is used only through its service or module file **(enforced)**. No circular imports **(enforced)**. A module with no logic (`health`) may stop at the controller.
 
