@@ -112,7 +112,7 @@ The user is always the `X-User-Id` value. A seat is **free** when it has no book
 | Scenario | Reads | Writes |
 | --- | --- | --- |
 | F0 health | nothing | nothing |
-| F1 view event and seat map | `Event`, its `Seat` rows, their bookings to compute free or taken | nothing |
+| F1 view event and seat map | `Event`, its `Seat` rows, their bookings to compute free or taken; three queries (event, seats, active bookings of all the seats in one `ANY(...)`) whatever the number of seats | nothing |
 | F2 hold a seat | the seat and its current bookings | insert `Booking(HELD, userId, expiresAt = now + hold duration)`; must be atomic against the invariant (mechanism decided in the booking lab) |
 | F3 confirm | the booking: owner, status, `expiresAt` | `HELD → CONFIRMED`, `updatedAt` set; refused if not the owner, not `HELD`, or already expired |
 | F4 cancel | the booking: owner, status | `HELD` or `CONFIRMED → CANCELLED`, `updatedAt` set; the seat becomes free |
