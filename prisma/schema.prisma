@@ -1,6 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -44,6 +45,9 @@ model Booking {
   updatedAt DateTime      @updatedAt @map("updated_at")
   seat      Seat          @relation(fields: [seatId], references: [id])
 
+  // At most one active booking per seat. Expired HELD rows are set to EXPIRED by the hold
+  // transaction before it inserts, so they never collide with the new one.
+  @@unique([seatId], map: "bookings_active_seat_key", where: raw("status IN ('HELD', 'CONFIRMED')"))
   @@index([seatId])
   @@map("bookings")
 }
