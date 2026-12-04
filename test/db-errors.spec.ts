@@ -44,6 +44,14 @@ describe('classifying database errors', () => {
     expect(isUniqueViolation(pgError('23503'))).toBe(false);
   });
 
+  it('treats a database closed to connections (55000 with that message) as unavailable, no other 55000', () => {
+    const closed = pgError('55000', 'database "x" is not currently accepting connections');
+
+    expect(isUnavailable(closed)).toBe(true);
+    expect(isUnavailable(pgError('55000', 'some other prerequisite failed'))).toBe(false);
+    expect(isUnavailable(pgError('55000'))).toBe(false);
+  });
+
   it.each([
     new Error('Connection terminated unexpectedly'),
     new Error('timeout exceeded when trying to connect'),

@@ -4,6 +4,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 // server answered) or a `kind` (when it did not).
 interface AdapterCause {
   originalCode?: unknown;
+  originalMessage?: unknown;
   kind?: unknown;
 }
 
@@ -71,12 +72,24 @@ function isSocketError(error: unknown): boolean {
   );
 }
 
+// 55000 is a generic code (object_not_in_prerequisite_state), so only this message counts: the
+// database was closed to connections (`ALTER DATABASE ... ALLOW_CONNECTIONS false`), as in maintenance.
+function isClosedToConnections(cause: AdapterCause): boolean {
+  return (
+    cause.originalCode === '55000' &&
+    typeof cause.originalMessage === 'string' &&
+    /not currently accepting connections/i.test(cause.originalMessage)
+  );
+}
+
 /** The database cannot be reached, dropped the connection or timed out: the caller gets 503. */
 export function isUnavailable(error: unknown): boolean {
   if (error instanceof Prisma.PrismaClientInitializationError) return true;
   if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return isSocketError(error);
-  const { kind, originalCode } = adapterCause(error);
+  const cause = adapterCause(error);
+  const { kind, originalCode } = cause;
   return (
+    isClosedToConnections(cause) ||
     UNAVAILABLE_PRISMA_CODES.has(error.code) ||
     (typeof kind === 'string' && UNREACHABLE_KINDS.has(kind)) ||
     (typeof originalCode === 'string' && UNAVAILABLE_STATES.test(originalCode))

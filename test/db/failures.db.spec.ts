@@ -2,10 +2,13 @@ import { Logger } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from '../../src/app.module.js';
 import { FIXTURE_EVENTS, FIXTURE_SEATS } from '../../src/fixtures/events.fixture.js';
+import { PrismaClient } from '../../src/generated/prisma/client.js';
+import { createPgAdapter } from '../../src/infra/prisma/pg-adapter.js';
 import { createTestApp } from '../helpers/create-app.js';
 import { LogCapture } from '../helpers/log-capture.js';
 import { TcpProxy } from '../helpers/tcp-proxy.js';
 import {
+  ADMIN_URL,
   createTestDatabase,
   pointAppAt,
   prismaServiceFor,
@@ -134,4 +137,47 @@ describe('a real deadlock between two transactions', () => {
     expect(retries).toHaveLength(1);
     expect(retries[0]).toMatchObject({ attempt: 1, code: '40P01' });
   }, 30_000);
+});
+
+// AC8: a database that is closed to connections (maintenance mode) is "unavailable" too: 503, not 500.
+describe('a database closed to connections', () => {
+  let db: TestDatabase;
+  let app: NestFastifyApplication;
+  const logs = new LogCapture();
+
+  beforeAll(async () => {
+    db = await createTestDatabase();
+    pointAppAt(db);
+    app = await createTestApp({ imports: [AppModule] }, undefined, logs);
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await db.drop();
+  });
+
+  it('answers 503 DB_UNAVAILABLE, and works again once connections are allowed', async () => {
+    const headers = { 'x-user-id': 'u' };
+    expect((await app.inject({ method: 'GET', url: '/events', headers })).statusCode).toBe(200);
+    const admin = new PrismaClient({ adapter: createPgAdapter(ADMIN_URL) });
+    // Close the database to new connections and drop the pooled ones, so the next query reconnects.
+    await admin.$executeRawUnsafe(`ALTER DATABASE "${db.name}" WITH ALLOW_CONNECTIONS false`);
+    await admin.$queryRaw`SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+      WHERE datname = ${db.name} AND pid <> pg_backend_pid()`;
+
+    // The first request may only find a dropped pooled connection; the second one must reconnect.
+    await app.inject({ method: 'GET', url: '/events', headers });
+    logs.clear();
+    const refused = await app.inject({ method: 'GET', url: '/events', headers });
+    await admin.$executeRawUnsafe(`ALTER DATABASE "${db.name}" WITH ALLOW_CONNECTIONS true`);
+    const recovered = await app.inject({ method: 'GET', url: '/events', headers });
+    await admin.$disconnect();
+
+    expect(refused.statusCode).toBe(503);
+    expect(refused.json<ErrorBody>().error.code).toBe('DB_UNAVAILABLE');
+    expect(logs.lines().find((l) => l.msg === 'db query' && l.outcome === 'error')).toMatchObject({
+      code: '55000',
+    });
+    expect(recovered.statusCode).toBe(200);
+  });
 });

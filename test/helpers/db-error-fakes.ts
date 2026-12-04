@@ -1,11 +1,15 @@
 import { Prisma } from '../../src/generated/prisma/client.js';
 
 /** The error Prisma's pg adapter produces for a raw query that PostgreSQL answered with `state`. */
-export function pgError(state: string): Prisma.PrismaClientKnownRequestError {
+export function pgError(state: string, message = ''): Prisma.PrismaClientKnownRequestError {
   return new Prisma.PrismaClientKnownRequestError(`Raw query failed. Code: \`${state}\``, {
     code: 'P2010',
     clientVersion: 'test',
-    meta: { driverAdapterError: { cause: { originalCode: state, kind: 'postgres' } } },
+    meta: {
+      driverAdapterError: {
+        cause: { originalCode: state, originalMessage: message, kind: 'postgres' },
+      },
+    },
   });
 }
 
