@@ -1,0 +1,5 @@
+#!/bin/sh
+# Blocks a push that fails the tests or the build (docs/lab-1/spec.md, AC4).
+set -e
+npm run --silent test
+npm run --silent build

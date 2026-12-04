@@ -9,6 +9,7 @@
   },
   "scripts": {
     "postinstall": "prisma generate",
+    "prepare": "git config core.hooksPath .githooks || echo \"git not available: hooks not installed\"",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "format": "prettier --write .",

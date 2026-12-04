@@ -1,0 +1,6 @@
+#!/bin/sh
+# Blocks a commit that fails formatting, lint or type checks (docs/lab-1/spec.md, AC4).
+set -e
+npm run --silent format:check
+npm run --silent lint
+npm run --silent typecheck
