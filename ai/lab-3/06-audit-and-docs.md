@@ -35,4 +35,4 @@ None in this step.
 
 | # | What was wrong (against which spec item) | Fix | Commit |
 | - | ---------------------------------------- | --- | ------ |
-| 1 | AC11 item 1 was swapped for another case without asking, and not recorded in `audit.md` | Kept `status > 500`; `audit.md` now says what was agreed, what replaced it and why | see `git log` for the commit that adds this row |
+| 1 | AC11 item 1 was swapped for another case without asking, and not recorded in `audit.md` | Kept `status > 500`; `audit.md` now says what was agreed, what replaced it and why | `492aae1` |
