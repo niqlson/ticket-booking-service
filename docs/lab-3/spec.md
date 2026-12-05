@@ -19,7 +19,7 @@ F1–F5 from [Lab 1](../lab-1/spec.md); the API is the one from [Lab 2](../lab-2
 
 - **Unit module:** `src/bookings/bookings.service.ts`, covered fully by `test/unit/` alone, with a Jest coverage threshold of 100%. `test:unit` is part of `check`.
 - **E2E:** the harness builds the app, creates, migrates and seeds a throwaway database, starts the process with a short `HOLD_TTL_SECONDS`, waits for `/health`, and stops it at the end. No Docker image for the app (Lab 4).
-- **`npm run test:all`:** `db:up`, then the no-database tests, `test:db`, `test:e2e`; stops at the first failure, leaves the container running, and writes one merged coverage report (unit and integration). No Makefile: npm scripts are the entry points.
+- **`npm run test:all`:** `db:up`, then `test:unit`, `test:coverage` and `test:e2e`; stops at the first failing stage and leaves the container running. `test:coverage` runs the no-database tests and `test:db` in one Jest run, so the coverage report is one merged report (unit and integration). No Makefile: npm scripts are the entry points.
 - **Coverage:** branch threshold 90% on `src/bookings/**`, `src/infra/prisma/retry.ts` and `src/infra/prisma/db-errors.ts`.
 - **Mutation:** StrykerJS with the Jest runner, `npm run mutation`, not part of `check`. It mutates `bookings.service.ts`, `hold-booking.pipe.ts`, `retry.ts`, `db-errors.ts` and `all-exceptions.filter.ts`, and runs only the no-database tests. The Prisma repositories are left out: their mutants need the database suite. The HTML report goes to `reports/`, not committed.
 - **Mutation order:** the first run only reports. After the tests are strengthened, Stryker's `break` threshold is set to the score reached.
