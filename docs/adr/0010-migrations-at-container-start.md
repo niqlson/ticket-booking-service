@@ -1,6 +1,7 @@
 # ADR 0010: Migrations at container start, in separate schema, data and index steps
 
 - Status: Accepted
+- Amended by: [ADR 0011](0011-render-health-check-on-health.md). Render's health-check path is `/health`, not `/ready` as written below.
 - Date: 2026-12-05
 
 ## Context and problem statement

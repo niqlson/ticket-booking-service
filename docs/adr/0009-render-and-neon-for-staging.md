@@ -1,6 +1,7 @@
 # ADR 0009: Render for staging, Neon for its database
 
 - Status: Accepted
+- Amended by: [ADR 0011](0011-render-health-check-on-health.md). Render's health-check path is `/health`, not `/ready` as written below.
 - Date: 2026-12-05
 
 ## Context and problem statement
