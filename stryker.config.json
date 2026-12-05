@@ -24,9 +24,10 @@
   "thresholds": {
     "high": 90,
     "low": 75,
-    "break": null
+    "break": 99.35
   },
   "tempDirName": ".stryker-tmp",
   "cleanTempDir": true,
-  "concurrency": 2
+  "concurrency": 1,
+  "maxTestRunnerReuse": 50
 }
