@@ -1,0 +1,168 @@
+# CI and CD (docs/lab-4/spec.md). On a PR to main: check, db-tests, docker and commitlint, all four
+# required by the main ruleset, so a red job blocks the merge. On a push to main (a merged PR) the
+# same CI runs again, then deploy puts the commit on staging.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Cancel superseded PR runs; never cancel a run on main, it may be deploying.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # A throwaway PostgreSQL on the runner (service container), never the staging database.
+  TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:55432/postgres
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Prettier, ESLint, tsc, dependency-cruiser, prisma validate, Jest (no database),
+      # test:unit with its 100% threshold, build.
+      - run: npm run check
+
+  db-tests:
+    name: db-tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ticket_booking
+        ports: ['55432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Unit and integration tests in one run, with the branch coverage thresholds.
+      - run: npm run test:coverage
+      # The built app as a separate process over HTTP, including the container start sequence.
+      - run: npm run test:e2e
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ticket_booking
+        ports: ['55432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: docker build --build-arg GIT_SHA=${{ github.sha }} -t ticket-booking-service:ci .
+      - name: Start it on an empty database
+        run: >-
+          docker run -d --name app --network host -e PORT=3000
+          -e DATABASE_URL=postgresql://postgres:postgres@localhost:55432/ticket_booking
+          ticket-booking-service:ci
+      - name: Wait until it serves this commit
+        run: scripts/wait-for-version.sh http://localhost:3000 ${{ github.sha }} 90 1
+      - name: Migrations ran at start, /health and /ready answer 200
+        run: |
+          docker logs app 2>&1 | grep -q '"msg":"schema migrations applied"'
+          docker logs app 2>&1 | grep -q '"msg":"data migrations applied"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/health)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:3000/ready)" = 200
+          test "$(docker exec app id -u)" != 0
+      - name: Container logs
+        if: always()
+        run: docker logs app || true
+
+  commitlint:
+    name: commitlint
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Every commit of the PR, with the same config as the local commit-msg hook.
+      - run: >-
+          npx commitlint --verbose
+          --from ${{ github.event.pull_request.base.sha }}
+          --to ${{ github.event.pull_request.head.sha }}
+
+  # CD: a push to main (a merged PR) goes to staging once CI is green. The runner only pushes the
+  # image and calls Render's deploy hook: it never gets the staging DATABASE_URL and uses no SSH.
+  # Render starts the new container, which migrates itself before it listens; traffic moves to it
+  # only when its /health check passes, and the old one serves until then (docs/adr/0011).
+  deploy:
+    name: deploy
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check, db-tests, docker]
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      STAGING_URL: ${{ vars.STAGING_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push ${{ env.IMAGE }}:${{ github.sha }}
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: true
+          build-args: GIT_SHA=${{ github.sha }}
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+      - name: Trigger the Render deploy of this image
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ] || [ -z "$STAGING_URL" ]; then
+            echo "::error::Set the RENDER_DEPLOY_HOOK_URL secret and the STAGING_URL variable (docs/standards/checks.md, Staging), then re-run this job. The image is pushed."
+            exit 1
+          fi
+          img=$(printf '%s' "$IMAGE:${{ github.sha }}" | sed 's|/|%2F|g; s|:|%3A|g')
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$HOOK&imgURL=$img")
+          echo "Render deploy hook answered $code"
+          test "$code" = 200 || test "$code" = 202
+      - name: Wait until staging serves this commit
+        run: scripts/wait-for-version.sh "$STAGING_URL" ${{ github.sha }} 600 5

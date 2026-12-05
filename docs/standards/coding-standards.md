@@ -37,7 +37,7 @@ Every folder directly under `src/` is a feature module, and `module-boundary` co
 
 ## Commits
 
-- Conventional Commits. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`. Scopes: `events`, `bookings`, `infra`, `ai`, `deps`, `hooks`; no scope for root-level changes.
+- Conventional Commits. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`. Scopes: `events`, `bookings`, `infra`, `ai`, `deps`, `hooks`, `adr`, `lab-<N>`; no scope for root-level changes. commitlint (`commitlint.config.js`) enforces the format, types and scopes **(enforced: `commit-msg` hook and the `commitlint` CI job)**.
 - Every commit ends with the AI co-author trailer when the AI worked on it.
 - One logical step per commit, and every commit passes `npm run check`.
 - Never amend or rewrite history; fix with a new commit or `git revert`.

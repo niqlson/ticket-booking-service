@@ -12,7 +12,7 @@
 - End every commit message with Co-Authored-By: Claude <noreply@anthropic.com>.
 - Use Conventional Commits:
     - Types: feat, fix, refactor, test, docs, chore, ci, perf.
-    - Scopes: events, bookings, infra, ai, deps, hooks (skip the scope for root-level changes).
+    - Scopes: events, bookings, infra, ai, deps, hooks, adr, lab-<N> (skip the scope for root-level changes). commitlint enforces them (commitlint.config.js).
 - Never amend or rewrite git history. Only add new commits or use git revert.
 - Keep changes minimal and strictly scoped to the current lab and spec.md.
 - Do not push, merge, or open PRs unless I ask.

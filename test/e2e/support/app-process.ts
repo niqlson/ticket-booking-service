@@ -4,8 +4,8 @@ import { createServer, connect } from 'node:net';
 import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 
-// E2E harness: the built app (`dist/main.js`) as a separate process, on a free port, over a
-// throwaway database. Tests reach it over HTTP only. This file imports none of the application source: the
+// E2E harness: the built app (`dist/main.js`, or the container entry `dist/start.js`) as a
+// separate process, on a free port, over a throwaway database. Tests reach it over HTTP only. This file imports none of the application source: the
 // database is made, migrated and seeded through the Prisma CLI and the built seed script.
 
 const run = promisify(execFile);
@@ -24,13 +24,31 @@ export interface LogLine {
   [key: string]: unknown;
 }
 
+export interface Database {
+  name: string;
+  url: string;
+}
+
 export interface RunningApp {
   baseUrl: string;
   port: number;
+  database: Database;
   /** Every JSON line the app has written to stdout so far. */
   logs: () => LogLine[];
-  /** Stops the process and drops the database. Throws if the port is still open afterwards. */
-  stop: () => Promise<void>;
+  /**
+   * Stops the process and drops the database (kept with `keepDatabase`). Throws if the port is
+   * still open afterwards.
+   */
+  stop: (options?: { keepDatabase?: boolean }) => Promise<void>;
+}
+
+export interface StartOptions {
+  holdTtlSeconds?: number;
+  /** The built file to run; `dist/main.js` by default. */
+  entry?: string;
+  /** A new migrated and seeded database (default), a new empty one, or an existing one. */
+  database?: 'seeded' | 'empty' | Database;
+  env?: Record<string, string>;
 }
 
 /** Runs one SQL statement on the server's `postgres` database through the Prisma CLI. */
@@ -48,7 +66,12 @@ function databaseUrl(name: string): string {
   return url.toString();
 }
 
-async function createDatabase(): Promise<{ name: string; url: string }> {
+/** Drops a database the harness made. */
+async function dropDatabase(db: Database): Promise<void> {
+  await execute(`DROP DATABASE IF EXISTS "${db.name}" WITH (FORCE)`);
+}
+
+async function createDatabase(prepared: boolean): Promise<Database> {
   const name = `tb_e2e_${randomBytes(6).toString('hex')}`;
   const url = databaseUrl(name);
   try {
@@ -61,6 +84,7 @@ async function createDatabase(): Promise<{ name: string; url: string }> {
     );
   }
   await execute(`ALTER DATABASE "${name}" SET timezone TO '${DB_TIME_ZONE}'`);
+  if (!prepared) return { name, url };
   await run(process.execPath, [prismaCli, 'migrate', 'deploy'], {
     env: { ...process.env, DATABASE_URL: url },
   });
@@ -119,21 +143,25 @@ function exited(child: ChildProcess): Promise<void> {
   });
 }
 
-/** Starts the built app over a new database. The build must exist (`npm run test:e2e` makes it). */
-export async function startApp(options: { holdTtlSeconds: number }): Promise<RunningApp> {
-  const db = await createDatabase();
+/** Starts the built app over a database. The build must exist (`npm run test:e2e` makes it). */
+export async function startApp(options: StartOptions = {}): Promise<RunningApp> {
+  const choice = options.database ?? 'seeded';
+  const db = typeof choice === 'object' ? choice : await createDatabase(choice === 'seeded');
   const port = await freePort();
   const lines: string[] = [];
   let buffered = '';
 
-  const child = spawn(process.execPath, ['dist/main.js'], {
+  const child = spawn(process.execPath, [options.entry ?? 'dist/main.js'], {
     env: {
       ...process.env,
       DATABASE_URL: db.url,
       PORT: String(port),
-      HOLD_TTL_SECONDS: String(options.holdTtlSeconds),
+      ...(options.holdTtlSeconds === undefined
+        ? {}
+        : { HOLD_TTL_SECONDS: String(options.holdTtlSeconds) }),
       LOG_LEVEL: 'info',
       TZ: PROCESS_TIME_ZONE,
+      ...options.env,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -147,9 +175,7 @@ export async function startApp(options: { holdTtlSeconds: number }): Promise<Run
   child.stderr.on('data', collect);
 
   const baseUrl = `http://127.0.0.1:${port}`;
-  const drop = async (): Promise<void> => {
-    await execute(`DROP DATABASE IF EXISTS "${db.name}" WITH (FORCE)`);
-  };
+  const drop = (): Promise<void> => dropDatabase(db);
 
   try {
     await waitForHealth(baseUrl, child, lines);
@@ -163,6 +189,7 @@ export async function startApp(options: { holdTtlSeconds: number }): Promise<Run
   return {
     baseUrl,
     port,
+    database: db,
     logs: () =>
       lines.flatMap((line) => {
         try {
@@ -171,12 +198,12 @@ export async function startApp(options: { holdTtlSeconds: number }): Promise<Run
           return []; // not a JSON line (for example a Node warning)
         }
       }),
-    stop: async () => {
+    stop: async (stopOptions = {}) => {
       child.kill('SIGTERM');
       const timer = setTimeout(() => child.kill('SIGKILL'), 5_000);
       await exited(child);
       clearTimeout(timer);
-      await drop();
+      if (!stopOptions.keepDatabase) await drop();
       if (await isListening(port)) throw new Error(`Port ${port} is still open after stop()`);
     },
   };

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Blocks a commit whose message breaks Conventional Commits or uses an unknown type or scope
+# (docs/lab-4/spec.md, AC2). The same config runs in the `commitlint` CI job.
+set -e
+root=$(git rev-parse --show-toplevel)
+"$root/node_modules/.bin/commitlint" --edit "$1"

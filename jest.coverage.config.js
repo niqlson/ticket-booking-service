@@ -16,6 +16,9 @@ export default {
     { ...base, ...project, displayName: 'no-database' },
     { ...dbConfig, ...project, displayName: 'database' },
   ],
+  // testTimeout is a global option: Jest ignores it inside a project, so the 60 s of
+  // jest.db.config.js would not apply here (database set-up timed out at the 5 s default).
+  testTimeout: dbConfig.testTimeout,
   collectCoverageFrom: ['src/**/*.ts', '!src/generated/**', '!src/main.ts'],
   coverageReporters: [['text', { skipFull: true }], 'lcov'],
   // Branch coverage of the critical logic: the booking module and the two infra helpers that
