@@ -11,7 +11,7 @@ Lab 1 built `app`, `health` and `infra/prisma` ([lab-1/spec.md](lab-1/spec.md)).
 | Module | Responsibility | Depends on |
 | --- | --- | --- |
 | `app` (`main.ts`, `AppModule`) | Starts Nest on the Fastify adapter and wires the modules | all modules |
-| `health` | `GET /health` liveness answer, no database access | none |
+| `health` | `GET /health` liveness answer with no database access; `GET /ready` (200 only while the database answers, the health check that gates a deploy); `GET /version` (the commit SHA baked into the image) | `infra/prisma` (for `/ready` only) |
 | `events` | Events and their seats (read side): `GET /events`; `PrismaEventsRepository` | `common`, `infra/context`, `infra/prisma` |
 | `bookings` | Seat map, hold, confirm, cancel, expiry; `POST /bookings`, `GET /bookings/:id`, `GET /events/:id/seats`; `PrismaBookingsRepository` (hold transaction, conditional updates) | `events` (through `EventsService`), `common`, `infra/context`, `infra/clock`, `infra/prisma` |
 | `common` | Domain errors and the one global exception filter; the UUID pattern | `infra/context` (the filter reads the process id) |
@@ -31,6 +31,12 @@ flowchart LR
   client([HTTP client]) -->|"request + X-User-Id"| fastify[Fastify adapter]
   fastify -->|"onRequest hook"| ctx[RequestContext]
   fastify --> hc[HealthController]
+  fastify --> vc[VersionController]
+
+  subgraph health [health module]
+    rc[ReadinessController] --> hs[HealthService] --> hr[HealthRepository]
+  end
+  fastify --> rc
 
   subgraph events [events module]
     ec[EventsController] --> es[EventsService] --> er[EventsRepository]
@@ -44,10 +50,11 @@ flowchart LR
   bs -->|"event and seat lookup"| es
   er --> prisma[PrismaService]
   br --> prisma
+  hr --> prisma
   prisma --> db[(PostgreSQL)]
 ```
 
-`EventsRepository` and `BookingsRepository` are abstract classes used as Nest tokens; the Prisma implementations are bound in the module files. Unit tests bind the in-memory fakes from `test/fakes/` instead. A hold runs as one transaction that locks the seat row (`SELECT ... FOR UPDATE`), expires the seat's old `HELD` rows and inserts; confirm, cancel and expire are single conditional `UPDATE ... RETURNING` statements. A unique violation on the partial index (`23505`, reported by Prisma as `P2010`) becomes `SeatTakenError`. Repositories reach the database only through `PrismaService.$queryRaw`, `$executeRaw` and `transaction()`, so none of them logs, retries or classifies errors by itself. Services read the user and the process id from `RequestContext` instead of taking them as parameters. Every log line written while a request is handled carries its `processId` (the pino mixin reads the same context). Any error thrown below a controller reaches the one global exception filter. `HealthController` answers without calling anything below it.
+`EventsRepository` and `BookingsRepository` are abstract classes used as Nest tokens; the Prisma implementations are bound in the module files. Unit tests bind the in-memory fakes from `test/fakes/` instead. A hold runs as one transaction that locks the seat row (`SELECT ... FOR UPDATE`), expires the seat's old `HELD` rows and inserts; confirm, cancel and expire are single conditional `UPDATE ... RETURNING` statements. A unique violation on the partial index (`23505`, reported by Prisma as `P2010`) becomes `SeatTakenError`. Repositories reach the database only through `PrismaService.$queryRaw`, `$executeRaw` and `transaction()`, so none of them logs, retries or classifies errors by itself. Services read the user and the process id from `RequestContext` instead of taking them as parameters. Every log line written while a request is handled carries its `processId` (the pino mixin reads the same context). Any error thrown below a controller reaches the one global exception filter. `HealthController` and `VersionController` answer without calling anything below them; `ReadinessController` pings the database through `HealthService` and `HealthRepository` (`SELECT 1`).
 
 ## Principles
 

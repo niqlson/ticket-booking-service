@@ -34,7 +34,7 @@ npm start
 | `HOLD_TTL_SECONDS` | `300` | How long a hold lasts |
 | `LOG_LEVEL` | `info` | pino level |
 
-Every request needs an `X-User-Id` header, except `GET /health`:
+Every request needs an `X-User-Id` header, except `GET /health`, `GET /ready` and `GET /version`:
 
 ```bash
 curl -H 'x-user-id: alice' localhost:3000/events
@@ -51,6 +51,8 @@ curl -H 'x-user-id: alice' localhost:3000/bookings/<id>
 | `POST /bookings {seatId}` | `201` new hold, `200` your own active hold again | `409 SEAT_TAKEN` |
 | `POST /bookings/:id/confirm`, `.../cancel`, `GET /bookings/:id` | `200` (repeating a confirm or cancel gives the same `200`) | `403 NOT_OWNER`, `404`, `409 INVALID_STATE`, `409 HOLD_EXPIRED` |
 | `GET /health` | `200 {"status":"ok"}`, never queries the database | none |
+| `GET /ready` | `200 {"status":"ready"}` while the database answers | `503 {"status":"not ready"}` |
+| `GET /version` | `200 {"sha":"<commit>"}` from `GIT_SHA`, `"unknown"` when unset | none |
 
 Errors look like `{"error":{"code","message"},"processId"}`; `401 USER_REQUIRED` means the header is missing, `503 DB_UNAVAILABLE` means the database cannot be reached. The `X-Request-Id` response header is the `processId`; the server always generates it, and a request's own `X-Request-Id` is only logged as `clientRequestId`.
 
