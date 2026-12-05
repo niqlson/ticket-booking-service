@@ -1,0 +1,19 @@
+# Only what the Dockerfile copies is needed; never secrets or local build output.
+.git
+.github
+.githooks
+.idea
+.vscode
+.claude
+.env
+.env.*
+node_modules
+dist
+coverage
+reports
+.stryker-tmp
+src/generated
+test
+docs
+ai
+*.md

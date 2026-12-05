@@ -51,3 +51,12 @@ model Booking {
   @@index([seatId])
   @@map("bookings")
 }
+
+// One row per file in prisma/data-migrations/ that the start-up data step has applied
+// (docs/adr/0010). Written only by that step; the app never reads it.
+model DataMigration {
+  name      String   @id
+  appliedAt DateTime @default(now()) @map("applied_at") @db.Timestamptz(3)
+
+  @@map("data_migrations")
+}
