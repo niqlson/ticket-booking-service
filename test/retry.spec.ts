@@ -73,6 +73,36 @@ describe('withRetry', () => {
     expect(waits).toHaveLength(2);
     expect(waits.every((ms) => ms > 0)).toBe(true);
   });
+
+  // The documented backoff: 20 ms, 40 ms, ... plus up to 20 ms of jitter.
+  it('waits 20 ms, 40 ms and 60 ms plus up to 20 ms of jitter before the retries', async () => {
+    const op = flaky(3);
+    const waits: number[] = [];
+
+    await withRetry(op.fn, {
+      retries: 3,
+      shouldRetry: isRetryable,
+      sleep: (ms) => {
+        waits.push(ms);
+        return Promise.resolve();
+      },
+    });
+
+    expect(waits).toHaveLength(3);
+    waits.forEach((ms, i) => {
+      expect(ms).toBeGreaterThanOrEqual(20 * (i + 1));
+      expect(ms).toBeLessThan(20 * (i + 1) + 20);
+    });
+  });
+
+  it('really waits when no sleep is given', async () => {
+    const op = flaky(1);
+    const started = performance.now();
+
+    await withRetry(op.fn, { retries: 3, shouldRetry: isRetryable });
+
+    expect(performance.now() - started).toBeGreaterThanOrEqual(15);
+  });
 });
 
 // The same rule on the service that every repository uses.
