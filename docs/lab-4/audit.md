@@ -51,11 +51,11 @@ Steps of the `check` job (each runs even after an earlier one failed, `a0ba66f`)
 
 | # | What was wrong (against which spec item) | Fix through the spec first | Commits |
 | --- | --- | --- | --- |
-| 1 | Render's health check was `/ready` (Design: Staging). Render restarts an instance that fails its health check, so a database outage would restart every instance in a loop | Health-check path `/health`, which still gates a new instance because the app listens only after migrations and the start-up database check; new AC13, ADR 0011 | `77ab392`, `f35ffd8`, `29b6d38` |
-| 2 | AC4 asked for four separate throwaway PRs, one per violation; the author asked for one PR instead | AC4: one PR with one commit that breaks formatting, lint, a test and the commit convention, made with `--no-verify` | `3879202`, branch commit `aa35acb` |
-| 3 | The `check` job ran `npm run check`, which stops at its first failure: the PR would show only the formatting error, and lint and the test would stay hidden (Design: CI) | Each script of `npm run check` is its own step and runs after an earlier failure; AC4 expects all three red in one run | `caa0e0c`, `a0ba66f` |
+| 1 | AC13 (Design: Staging): Render's health check was `/ready`. Render restarts an instance that fails its health check, so a database outage would restart every instance in a loop | Health-check path `/health`, which still gates a new instance because the app listens only after migrations and the start-up database check; new AC13, ADR 0011 | `77ab392` (spec), `f35ffd8` (ADR 0011), `29b6d38` |
+| 2 | AC4 (Design: CI): the `check` job ran `npm run check`, which stops at its first failure, so a run would show only the first failing check (for the audit PR, formatting) and hide the rest | Each script of `npm run check` is its own step and runs even after an earlier one failed; AC4 expects the format, lint and test steps red in one run | `caa0e0c` (spec), `a0ba66f` |
+| 3 | AC10: the poll log of a deploy was to be in `audit.md`, but the deploy that shows the switch is the merge that brings `audit.md` to `main`, so the evidence cannot be in this file | AC10: the evidence is the `deploy` run of the second PR's merge, linked by the author in a comment on that PR | `6d1e66a` |
 
-Trail: [`ai/lab-4/08-health-check-path.md`](../../ai/lab-4/08-health-check-path.md), [`09-audit-branch.md`](../../ai/lab-4/09-audit-branch.md), [`10-independent-check-steps.md`](../../ai/lab-4/10-independent-check-steps.md).
+Trail: [`ai/lab-4/08-health-check-path.md`](../../ai/lab-4/08-health-check-path.md), [`10-independent-check-steps.md`](../../ai/lab-4/10-independent-check-steps.md), [`12-deploy-evidence.md`](../../ai/lab-4/12-deploy-evidence.md). The same three are in [DEFENSE.md](DEFENSE.md).
 
 ## 3. A merge to `main` deploys (AC8)
 
