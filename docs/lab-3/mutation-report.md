@@ -1,53 +1,66 @@
 # Lab 3 mutation report
 
-Reproduce: `npm run mutation` (StrykerJS 10.1.1, Jest runner). It takes about 25 minutes and needs no database. Stryker runs with one worker and restarts its test runner every 50 mutants, because the Jest ESM runner grew to about 4 GB. The HTML report goes to `reports/mutation/mutation.html` (not committed). The run fails below 99.35% (`thresholds.break`, the score of the final run).
+Reproduce: `npm run mutation` (StrykerJS 10.1.1 with the Jest runner and the TypeScript checker, [ADR 0006](../adr/0006-stryker-for-mutation-testing.md)). It takes about 9 minutes and needs no database. Stryker runs with one worker and restarts its test runner every 50 mutants, because the Jest ESM runner grew to about 4 GB. The HTML report goes to `reports/mutation/mutation.html` (not committed). The run fails below 100% (`thresholds.break`, the score of the final run).
 
-**Scope:** `bookings.service.ts`, `hold-booking.pipe.ts`, `retry.ts`, `db-errors.ts`, `all-exceptions.filter.ts` (310 mutants), over the tests that need no database. **Left out:** the Prisma repositories: their mutants can only be killed by the database tests, and a full Stryker run over that suite is not practical (the no-database suite alone already takes 25 minutes for 310 mutants). Their behaviour is covered by the integration and E2E levels, not by mutation testing.
+**Scope:** `bookings.service.ts`, `hold-booking.pipe.ts`, `retry.ts`, `db-errors.ts`, `all-exceptions.filter.ts` (310 mutants), over the tests that need no database. **Left out:** the Prisma repositories: their mutants can only be killed by the database tests, which would make a run far too slow. Their behaviour is covered by the integration and E2E levels.
 
-Score = (killed + timeouts) / all mutants. A timeout is a mutant that made the tests hang (a loop that never ends, a promise that never resolves): detected.
+**Score** = (killed + timeouts) / valid mutants. A timeout is a mutant run that went over its time limit: detected. A *valid* mutant is one that compiles: **144 of the 310 mutants (46%) do not compile** (for example removing a `typeof x === 'string'` guard leaves `x` as `unknown`), so `tsc` already rejects them. The TypeScript checker marks them `CompileError` and they leave the score; they are not classified one by one.
 
 ## Scores
 
-| File | Mutants | Baseline | Final |
-| --- | --- | --- | --- |
-| `bookings.service.ts` | 102 | 78.43% (22 survived) | **100%** |
-| `hold-booking.pipe.ts` | 22 | 86.36% (3) | **100%** |
-| `all-exceptions.filter.ts` | 36 | 77.78% (7 survived, 1 uncovered) | **100%** |
-| `db-errors.ts` | 130 | 75.38% (23 survived, 9 uncovered) | **98.46%** (2 survived) |
-| `retry.ts` | 20 | 80.00% (4) | **100%** |
-| **All** | **310** | **77.74%** (227 killed, 14 timeouts, 59 survived, 10 uncovered) | **99.35%** (296 killed, 12 timeouts, 2 survived) |
+| File | Valid mutants | Baseline | Final |
+| --- | ---: | --- | --- |
+| `bookings.service.ts` | 56 | 67.86% (18 survived) | **100%** |
+| `hold-booking.pipe.ts` | 2 | 50.00% (1) | **100%** |
+| `all-exceptions.filter.ts` | 25 | 72.00% (6 survived, 1 uncovered) | **100%** |
+| `db-errors.ts` | 67 | 83.58% (9 survived, 2 uncovered) | **100%** |
+| `retry.ts` | 16 | 75.00% (4) | **100%** |
+| **All** | **166** (144 do not compile) | **75.30%** (116 killed, 9 timeouts, 38 survived, 3 uncovered) | **100%** (155 killed, 11 timeouts, 0 survived) |
 
-**The first run was wrong.** Commit `8c7a2a0` ran Stryker with its default `--findRelatedTests`: Jest could not tell which tests reach `hold-booking.pipe.ts` through the Nest controllers, so no test ran for its 22 mutants and the score was 69.03%. Commit `78f8dae` turned that off (`jest.enableFindRelatedTests: false`); the 77.74% above is the real baseline.
+The baseline is the test suite of commit `78f8dae` (before any strengthening), run with the final Stryker configuration. The killed/timeout split of a few mutants changes between runs with the machine's load (a confirming run gave 156 and 10); the sum, and the 0 survivors, do not.
 
-## What the 69 baseline survivors were
+**How the numbers moved.** The score first looked different because of two tool problems, found on the way:
 
-All 69 (59 survived, 10 without coverage) were read against the code. 67 were real gaps in the tests and were fixed; 2 are equivalent.
+| Run | Score | What was wrong |
+| --- | ---: | --- |
+| `8c7a2a0` first run | 69.03% | Stryker's default `--findRelatedTests` ran no test for `hold-booking.pipe.ts` (only the Nest controllers reach it), so its 22 mutants all counted as survived |
+| `78f8dae` related-tests off | 77.74% | Compile-invalid mutants were still counted (killed or survived by accident) |
+| after strengthening, no checker | 99.35% | The same: 2 "equivalent" survivors were in fact compile errors |
+| `abdffa4` with the TypeScript checker | baseline 75.30% → **100%** | the figures in this report |
 
-| Group | Mutants | Class | Why | Fixed by |
+## The 41 baseline survivors
+
+All 41 valid survivors (38 survived, 3 without coverage) were read against the code. All 41 are real gaps in the tests and were fixed; none is equivalent and none was left as acceptable.
+
+| Group | Mutants | Class | Why it survived | Fixed by |
 | --- | ---: | --- | --- | --- |
-| Pipe: `null` body, an array holding a uuid as `seatId`, the 400 message | 3 | real gap | A `null` body made `'seatId' in null` throw (a 500, not 400); `{seatId: [uuid]}` passed the check because a regex coerces an array to its string | `e345a64` |
-| Retry: backoff `20·n + jitter`, the default wait | 4 | real gap | The old test only checked `wait > 0`; it could not tell growing waits from shrinking ones, or a missing wait | `0d73a68`, `75e055e` (jitter) |
-| `db-errors`: kinds and socket codes never listed, whole-string SQLSTATE match, non-Prisma and `null` errors, non-string SQLSTATE and message, initialization error, `errorCode` (no test at this level) | 32 → 30 | real gap | Pure functions with branches nobody called | `42f3b36`, `9fef81c` |
-| Filter: `HTTP_ERROR` code, 500 message, `error` vs `warn` log level, log fields | 8 | real gap | Only 400, 404 and the domain errors were tested; nothing read the log | `4494c48` |
-| Service log entries (`seat held`, `booking confirmed`, ...) and the blocks around them | 12 | real gap | No test read the log, so dropping the `bookingId` from a line, or the line itself, passed | `eaff93e` |
+| Service log entries (`seat held`, `booking confirmed`, `booking cancelled`, `hold expired`, ...) and the `if (confirmed !== null)` blocks that write them | 10 | real gap | No test read the log, so dropping a line, or its `bookingId`, passed | `eaff93e` |
 | Service messages (`Booking not found`, `A X booking cannot be ...`) | 3 | real gap | Texts that go to the client were never asserted | `eaff93e` |
-| Service guards before a write (`status === 'HELD'`, `status === 'CONFIRMED'`, `expiresAt <= now`) | 6 | real gap | The repository's conditional update hides a wrong guard (it returns `null`), so the result is the same; only a counter on the repository calls shows an extra write | `eaff93e` |
-| Service `??` → `&&` after a lost expiry race | 1 | real gap | Another request expires the same hold first: the booking must be re-read as `EXPIRED`, not returned as the stale `HELD` | `eaff93e` |
-| `db-errors` L70 and L94: `typeof x === 'string' && SET.has(x)` → `true && SET.has(x)` | 2 | equivalent | see below | none |
+| Service guards before a write (`status === 'HELD'`, `HELD or CONFIRMED`, `expiresAt <= now`) | 5 | real gap | The repository's conditional update hides a wrong guard (it returns `null`), so the result is the same; only a counter on the repository calls shows the extra write | `eaff93e` |
+| Pipe: the 400 message | 1 | real gap | Not asserted | `e345a64` |
+| Filter: `HTTP_ERROR` code for any other HTTP error | 2 | real gap | Only 400, 404 and the domain errors were tested | `4494c48` |
+| Filter: the 500 message `Internal server error` | 1 | real gap | The test only checked that the secret was not leaked | `4494c48` |
+| Filter: `error` vs `warn` log level and fields (`status >= 500`) | 4 | real gap | Nothing read the log | `4494c48` |
+| `db-errors`: adapter kind `ConnectionError`, socket codes `ETIMEDOUT`, `EPIPE`, `EAI_AGAIN`, `UNKNOWN` | 5 | real gap | Listed in the code, never in a test | `42f3b36` |
+| `db-errors`: SQLSTATE regex anchors (`^`, `$`) | 2 | real gap | Only exact states were tried, never a prefixed or longer one | `42f3b36` |
+| `db-errors`: closed-to-connections needs code `55000` and its message | 2 | real gap | Only `55000` was tried | `42f3b36` |
+| `db-errors`: Prisma initialization error is unavailable | 2 | real gap | Never built in a test | `42f3b36` |
+| Retry: default wait, backoff `20·n`, and the jitter | 4 | real gap | The old test only checked `wait > 0`, which a shrinking or missing wait also satisfies | `0d73a68`, `75e055e` (jitter) |
 
 ## Survivors of the final run
 
-| # | Mutant | Class | Reason |
-| --- | --- | --- | --- |
-| 245 | `db-errors.ts:70` `typeof code === 'string'` → `true` | equivalent | `SOCKET_ERROR_CODES` is a `Set` of strings, so `has()` is `false` for any value that is not a string: the guard changes nothing |
-| 276 | `db-errors.ts:94` `typeof kind === 'string'` → `true` | equivalent | The same: `UNREACHABLE_KINDS.has(kind)` is `false` for a non-string `kind` |
+None: 0 survived of 166 valid mutants (AC9: the listed count equals the survivors of the final run).
 
-There is no mutant classed *acceptable*: none was left alone for being too contrived or too costly. Three of the baseline mutants (`typeof originalCode` in `sqlState` and in `isUnavailable`, `typeof originalMessage`) only differ for inputs the pg adapter never sends (a number, an array); I wrote a small test for each instead of excusing them.
+An earlier run, without the TypeScript checker, left 2 survivors in `db-errors.ts` (`typeof code === 'string'` and `typeof kind === 'string'` replaced by `true`). I had called them equivalent (`Set.has` is false for a non-string anyway). They do not compile, so they are not valid mutants and the checker removes them.
 
-## 12 timeouts
+## What the compile-invalid mutants changed
 
-`bookings.service.ts` L66 and L114, `all-exceptions.filter.ts` L35, L49 and L59, `db-errors.ts` L37 and L92, `retry.ts` L13 and L22 (×4: `attempt--` and three emptied blocks). Stryker stops a mutant run that goes over its time limit and counts it as detected, so none of them is a survivor. The five in `retry.ts` are plainly a loop that never ends or a promise that never resolves; I did not look into why the other eight time out.
+Some tests I added early target mutants that turned out not to compile: a `null` body and an array `seatId` in the pipe, a non-string SQLSTATE or message in `db-errors`, a lost expiry race read as `&&` in the service. They do not move the score. They stay as regression tests of runtime behaviour for inputs that are typed `unknown` (they come from the request or from the pg adapter), where the compiler cannot help.
+
+## 11 timeouts in the final run
+
+`all-exceptions.filter.ts` L49, L51 and L59, `db-errors.ts` L61 and L79, `retry.ts` L13, L22 (×2), L23, L25 and L26. Stryker stops a mutant run that goes over its time limit and counts it as detected, so none is a survivor. Several in `retry.ts` are plainly a loop that never ends or a promise that never resolves; I did not look into why the others time out.
 
 ## Not covered by mutation testing
 
-The Prisma repositories (see Scope), `main.ts`, the modules and the logging hooks. Gaps found by coverage instead of mutation: `bookings.config.ts` rejecting an invalid `HOLD_TTL_SECONDS` (fixed in `2f1b464`).
+The Prisma repositories (see Scope), `main.ts`, the modules and the logging hooks. A gap found by coverage instead of mutation: `bookings.config.ts` rejecting an invalid `HOLD_TTL_SECONDS` (fixed in `2f1b464`).
