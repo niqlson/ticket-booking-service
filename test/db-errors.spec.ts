@@ -121,6 +121,19 @@ describe('classifying database errors', () => {
     expect(isUniqueViolation(error)).toBe(true);
   });
 
+  it('ignores a closed-to-connections message that is not a string', () => {
+    const message = 'database "x" is not currently accepting connections';
+    const error = new Prisma.PrismaClientKnownRequestError('x', {
+      code: 'P2010',
+      clientVersion: 'test',
+      meta: {
+        driverAdapterError: { cause: { originalCode: '55000', originalMessage: [message] } },
+      },
+    });
+
+    expect(isUnavailable(error)).toBe(false);
+  });
+
   it('ignores a SQLSTATE that is not a string', () => {
     const numeric = (code: number) =>
       new Prisma.PrismaClientKnownRequestError('x', {
