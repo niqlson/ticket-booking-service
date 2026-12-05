@@ -37,4 +37,9 @@ None in this step.
   - AC6 and AC7 stay unticked in the spec until the whole lab is verified.
 
 ## My feedback (verbatim)
-_Pending review._
+> First of all, change the spec wording so it matches the merged coverage run. Also, it would be great to add a test for invalid HOLD_TTL_SECONDS check. You can go with Stryker after.
+
+| # | What was wrong (against which spec item) | Fix | Commit |
+| - | ---------------------------------------- | --- | ------ |
+| 1 | Design described `test:all` as "no-database tests, `test:db`, `test:e2e`", but it runs `test:unit`, `test:coverage` (no-database and integration in one Jest run) and `test:e2e`; I had left the spec behind the code and only noted it in this log | Design bullet reworded to the real stages and to why the run is merged | `4cbc794` |
+| 2 | AC7 left `holdTtlMsFromEnv` rejecting an invalid `HOLD_TTL_SECONDS` untested at every level (33% branches in `bookings.config.ts`, `src/bookings/` at 90.62%) | `test/unit/bookings.config.spec.ts`: default, empty, valid values, and eight invalid ones with the exact message; run against five broken copies of the function, each failed (2, 5, 8, 2 and 1 tests). `bookings.config.ts` is now fully covered; merged run 244 tests, exit 0 | `2f1b464` |
