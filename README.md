@@ -70,5 +70,6 @@ npm run test:db   # end-to-end and concurrency tests on throwaway databases; nee
 - [docs/adr/](docs/adr): architecture decision records
 - [docs/standards/](docs/standards): spec and ADR formats, Definition of Done, checks, coding standards
 - [docs/lab-2/audit.md](docs/lab-2/audit.md): top-3 shortcuts, N+1, behavior on failures ([Lab 1 audit](docs/lab-1/audit.md))
+- [docs/lab-2/DEFENSE.md](docs/lab-2/DEFENSE.md): defense notes for Lab 2
 - [docs/lab-1/DEFENSE.md](docs/lab-1/DEFENSE.md): defense notes for Lab 1
 - [ai/lab-1/](ai/lab-1), [ai/lab-2/](ai/lab-2): prompts and feedback log of the work done with AI
