@@ -21,7 +21,7 @@ F1–F5 from [Lab 1](../lab-1/spec.md); the API is the one from [Lab 2](../lab-2
 - **E2E:** the harness builds the app, creates, migrates and seeds a throwaway database, starts the process with a short `HOLD_TTL_SECONDS`, waits for `/health`, and stops it at the end. No Docker image for the app (Lab 4).
 - **`npm run test:all`:** `db:up`, then `test:unit`, `test:coverage` and `test:e2e`; stops at the first failing stage and leaves the container running. `test:coverage` runs the no-database tests and `test:db` in one Jest run, so the coverage report is one merged report (unit and integration). No Makefile: npm scripts are the entry points.
 - **Coverage:** branch threshold 90% on `src/bookings/**`, `src/infra/prisma/retry.ts` and `src/infra/prisma/db-errors.ts`.
-- **Mutation:** StrykerJS with the Jest runner, `npm run mutation`, not part of `check`. It mutates `bookings.service.ts`, `hold-booking.pipe.ts`, `retry.ts`, `db-errors.ts` and `all-exceptions.filter.ts`, and runs only the no-database tests. The Prisma repositories are left out: their mutants need the database suite. The HTML report goes to `reports/`, not committed.
+- **Mutation:** StrykerJS with the Jest runner and the TypeScript checker, `npm run mutation`, not part of `check`. It mutates `bookings.service.ts`, `hold-booking.pipe.ts`, `retry.ts`, `db-errors.ts` and `all-exceptions.filter.ts`, and runs only the no-database tests. The Prisma repositories are left out: their mutants need the database suite. The HTML report goes to `reports/`, not committed.
 - **Mutation order:** the first run only reports. After the tests are strengthened, Stryker's `break` threshold is set to the score reached.
 - **Mutation report:** `docs/lab-3/mutation-report.md`: score before and after, and each surviving mutant as *real gap*, *equivalent* or *acceptable*, with a reason.
 
@@ -39,6 +39,7 @@ F1–F5 from [Lab 1](../lab-1/spec.md); the API is the one from [Lab 2](../lab-2
 - [ ] **AC11** `docs/lab-3/audit.md` lists the top-3 cases where green tests missed a real bug. Each has the bug as a diff, proof the old suite stayed green, the strengthening commit, and proof the new test fails on the bug.
 - [ ] **AC12** ADRs: Stryker as the mutation tool; built app as a separate process for E2E. Only options really considered, each rejection with a reason (PIT, mutmut, cosmic-ray target Java and Python; Docker is Lab 4; an in-process app is what integration already does).
 - [ ] **AC13** `npm run check` exits 0 with no database. `README.md` and `checks.md` describe the levels, `test:all`, `mutation` and coverage.
+- [ ] **AC14** Mutants that do not compile are not counted in the score (`@stryker-mutator/typescript-checker`); the report gives how many there are.
 
 ## Non-goals
 CI (later lab), a Docker image for the app (Lab 4), load and performance tests, mutating the Prisma repositories, contract tests (no external services).
