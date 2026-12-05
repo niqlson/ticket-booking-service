@@ -14,14 +14,15 @@ Run StrykerJS on the five files in the spec, classify every survivor, strengthen
 None in this step.
 
 ## AI result
-- `stryker.config.json`, `npm run mutation`, `.stryker-tmp/` ignored. Final settings: Jest runner on `jest.config.js` (the no-database tests), `perTest` coverage analysis, `enableFindRelatedTests: false`, `concurrency: 1`, `maxTestRunnerReuse: 50`, `thresholds.break: 99.35`.
-- The three Stryker commits, in order: `8c7a2a0` (setup, report-only first run), `78f8dae` (run all tests per mutant), `ec13615` (set the threshold).
+- `stryker.config.json`, `npm run mutation`, `.stryker-tmp/` ignored. Final settings: Jest runner on `jest.config.js` (the no-database tests), `perTest` coverage analysis, `enableFindRelatedTests: false`, `concurrency: 1`, `maxTestRunnerReuse: 50`, the TypeScript checker, `thresholds.break: 100`.
+- The Stryker commits, in order: `8c7a2a0` (setup, report-only first run), `78f8dae` (run all tests per mutant), `ec13615` (set the threshold at 99.35), `abdffa4` (TypeScript checker, threshold 100; see below).
 - Strengthening commits: `e345a64` pipe, `0d73a68` retry backoff, `42f3b36` db-errors, `4494c48` filter, `eaff93e` service, `75e055e` retry jitter, `9fef81c` db-errors message.
-- `docs/lab-3/mutation-report.md`, commits `bf9d465` and `d573a08` (a miscount fixed): the scores, the 69 baseline survivors grouped and classified, the 2 final survivors (both equivalent), the 12 timeouts.
-- Scores: first run 69.03% (wrong, see below) → baseline 77.74% (227 killed, 14 timeouts, 59 survived, 10 uncovered) → final **99.35%** (296 killed, 12 timeouts, 2 survived).
+- `docs/lab-3/mutation-report.md`: first written in `bf9d465` and `d573a08` with the pre-checker numbers, then rewritten in `c8dbb9c` (see "Correction" below).
+- Scores, first version (superseded): first run 69.03% (wrong) → baseline 77.74% → final 99.35% with 2 "equivalent" survivors. Current scores, with the TypeScript checker: baseline **75.30%** (116 killed, 9 timeouts, 38 survived, 3 uncovered) → final **100%** (155 killed, 11 timeouts, 0 survived) over 166 valid mutants.
 - Verification, real output:
-  - Final full run: `npm run mutation` → exit 0, 24 min 4 s, `Final mutation score` 99.35.
-  - Threshold both ways: `hold-booking.pipe.ts` alone → 100.00, "greater than or equal to break threshold 99.35", exit 0; with `test/unit/hold-booking.pipe.spec.ts` moved away → 86.36, "under breaking threshold", exit 1; the file was moved back.
+  - First final run (no checker): `npm run mutation` → exit 0, 24 min 4 s, score 99.35 (superseded).
+  - Threshold both ways (at break 99.35): `hold-booking.pipe.ts` alone → 100.00, "greater than or equal to break threshold 99.35", exit 0; with `test/unit/hold-booking.pipe.spec.ts` moved away → 86.36, "under breaking threshold", exit 1; the file was moved back.
+  - Run with the checker and break 100: exit 0, score 100.00, 8 min 57 s.
   - `npm run check` → exit 0 (15 suites, 218 tests, then the 80-test unit run).
 - Problems on the way, and what I found:
   - Memory: with 2 workers each Jest ESM test runner process reached about 4 GB, the machine had about 1 GB free, and you stopped my run. Setting 1 worker and a runner restart every 50 mutants made memory cycle between about 0.5 and 4 GB. The cost: a full run went from 3.5 min (2 workers, and wrong, see next) to about 22–24 min. Separately, the earlier `test:coverage` run was killed (exit 137), see `04-test-all.md`.
@@ -29,10 +30,11 @@ None in this step.
   - A `pkill -f stryker` I used to stop a run also matched my own shell command and ended the call; I stopped the processes by PID afterwards.
   - `--mutate` given twice keeps only the last file, so a "retry and db-errors" check only ran `db-errors.ts`; the final full run is the evidence for both.
   - Static mutants (module-level sets and regexes) take most of the time: Stryker warned that 23 static mutants take 87% of the run. I did not turn `ignoreStatic` on, because it would hide the survivors in `db-errors.ts` constants.
+- **Correction (my own finding, after the first report).** While preparing the audit I checked a mutant by hand and it did not compile. A scan with `tsc` over every mutant showed 144 of 310 (46%) do not compile, so the earlier survivor classification was partly wrong: the "2 equivalent" survivors were compile errors, and some "killed" mutants were killed only by the compile failure. I added `@stryker-mutator/typescript-checker` (`abdffa4`), reran the old suite and the new one, and rewrote the report: 41 valid baseline survivors (all real gaps, none equivalent), 0 final survivors, break 100. The report's two old figures (77.74% and 99.35%) no longer appear as results.
 - Assumptions, to confirm at review:
-  - `break` is 99.35, the exact final score rounded down to two decimals. A single mutant flipping between "timeout" and "killed" cannot lower it (both count as detected); one flipping to "survived" would fail the run, which is the intent.
-  - I classified the 12 timeouts as detected without investigating why eight of them time out (said so in the report).
-  - I killed the typeof-guard mutants on non-string SQLSTATE and message with small tests instead of calling them acceptable; only the two `Set.has` guards stayed as equivalent.
+  - The TypeScript checker was my extension, beyond what you asked for; it changes the score and is recorded as AC14 in the spec and as ADR 0006.
+  - `break` is 100, the score the final run reached. A mutant flipping between "timeout" and "killed" cannot lower it (both count as detected); one flipping to "survived" would fail the run, which is the intent.
+  - I classified the 11 timeouts as detected without investigating why they time out (said so in the report).
   - AC8, AC9 and AC10 stay unticked in the spec until the whole lab is verified.
 
 ## My feedback (verbatim)
