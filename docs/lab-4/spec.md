@@ -15,9 +15,9 @@ F1–F5 from [Lab 1](../lab-1/spec.md), API from [Lab 2](../lab-2/spec.md), unch
 - **Merge policy** (set by the author in the GitHub UI, exact settings in `checks.md`): a ruleset on `main`: PR required, 0 approvals, required checks `check`, `db-tests`, `docker`, `commitlint`, branch up to date, no force-push, no deletion, no bypass (admins included); merge commits.
 - **Image:** multi-stage `Dockerfile`, Node 24, non-root; holds `dist/`, production dependencies and `prisma/`; build arg `GIT_SHA` baked in as an env variable.
 - **Container start** (same entrypoint on staging and prod): 1) schema migrations, `prisma migrate deploy` with `lock_timeout` 5s; 2) data migrations from `prisma/data-migrations/`, ordered, idempotent, each recorded once; 3) the app starts; 4) after it listens, indexes from `prisma/indexes/` with `CREATE INDEX CONCURRENTLY IF NOT EXISTS`, outside the start-up path, a failure logged without stopping the app. Seed is never run at start: `npm run db:seed` by hand.
-- **Endpoints:** `GET /version` → `{"sha": "<GIT_SHA>"}` (`"unknown"` when unset). `GET /ready` → 200 when the database answers, 503 otherwise. `/health` stays liveness only.
+- **Endpoints:** `GET /version` → `{"sha": "<GIT_SHA>"}` (`"unknown"` when unset). `GET /ready` → 200 when the database answers, 503 otherwise (diagnostics only). `/health` stays liveness only.
 - **CD:** a `deploy` job on pushes to `main`, after all CI jobs: push `ghcr.io/niqlson/ticket-booking-service:<sha>`, call the Render deploy hook with `imgURL`, poll `<staging>/version` until it returns `<sha>` (fails after 10 min). The hook URL is a GitHub secret; the runner never gets the staging `DATABASE_URL` and does not use SSH.
-- **Staging:** Render free image-backed web service, health-check path `/ready` (gates traffic to the new instance); database Neon free Postgres, its URL only in Render's environment.
+- **Staging:** Render free image-backed web service, health-check path `/health` (the app listens only after migrations and the start-up database check, so it gates traffic; `/ready` would make Render restart instances in a loop during a database outage); Neon free Postgres, its URL only in Render's environment.
 
 ## Acceptance criteria
 - [ ] **AC1** On the Lab 4 PR the four CI jobs run and are green; each job runs the scripts named in Design (visible in the workflow file and run logs).
@@ -32,6 +32,7 @@ F1–F5 from [Lab 1](../lab-1/spec.md), API from [Lab 2](../lab-2/spec.md), unch
 - [ ] **AC10** Render's free tier supports the health-check-gated switch (checked in the dashboard, noted in `audit.md`), and a poll of `/version` during a deploy shows only the old SHA, then only the new one, with no non-2xx response (log in `audit.md`).
 - [ ] **AC11** ADRs: 0008 GitHub Actions with commitlint; 0009 Render with Neon (Fly.io rejected: needs a card; own VM: work beyond this lab); 0010 migrations at container start split into schema, data and index steps.
 - [ ] **AC12** `npm run check` exits 0. `README.md`, `checks.md` (CI jobs, merge settings) and `ARCHITECTURE.md` (deployment diagram, start sequence) are updated.
+- [ ] **AC13** Render's health-check path is `/health`, never `/ready` (`checks.md`, ADR 0011): a new instance answers it only after migrations and the start-up database check (E2E), and it stays 200 with the database down (test).
 
 ## Non-goals
 Production environment and rollback automation (Lab 5 uses `/version`), Stryker in CI, load and performance tests, a real data migration or new index (only the mechanism).
