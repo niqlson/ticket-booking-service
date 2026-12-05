@@ -24,10 +24,12 @@
   "thresholds": {
     "high": 90,
     "low": 75,
-    "break": 99.35
+    "break": 100
   },
   "tempDirName": ".stryker-tmp",
   "cleanTempDir": true,
   "concurrency": 1,
-  "maxTestRunnerReuse": 50
+  "maxTestRunnerReuse": 50,
+  "checkers": ["typescript"],
+  "tsconfigFile": "tsconfig.build.json"
 }
