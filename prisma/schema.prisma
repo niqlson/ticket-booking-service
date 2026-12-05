@@ -1,6 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../src/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -17,7 +18,7 @@ enum BookingStatus {
 model Event {
   id       String   @id @default(uuid()) @db.Uuid
   name     String
-  startsAt DateTime @map("starts_at")
+  startsAt DateTime @map("starts_at") @db.Timestamptz(3)
   seats    Seat[]
 
   @@map("events")
@@ -39,11 +40,14 @@ model Booking {
   seatId    String        @map("seat_id") @db.Uuid
   userId    String        @map("user_id")
   status    BookingStatus
-  expiresAt DateTime      @map("expires_at")
-  createdAt DateTime      @default(now()) @map("created_at")
-  updatedAt DateTime      @updatedAt @map("updated_at")
+  expiresAt DateTime      @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   seat      Seat          @relation(fields: [seatId], references: [id])
 
+  // At most one active booking per seat. Expired HELD rows are set to EXPIRED by the hold
+  // transaction before it inserts, so they never collide with the new one.
+  @@unique([seatId], map: "bookings_active_seat_key", where: raw("status IN ('HELD', 'CONFIRMED')"))
   @@index([seatId])
   @@map("bookings")
 }

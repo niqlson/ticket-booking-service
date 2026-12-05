@@ -15,8 +15,19 @@ npm run check
 | `typecheck` | `tsc --noEmit`, strict | Types compile, including tests and config |
 | `depcruise` | dependency-cruiser, `.dependency-cruiser.cjs` | Layer and module rules, no cycles, no devDependencies in `src/` (rules: [ARCHITECTURE.md](../ARCHITECTURE.md#principles)) |
 | `prisma:validate` | Prisma | `prisma/schema.prisma` is valid |
-| `test` | Jest | The smoke test boots the app on Fastify and calls `GET /health` |
+| `test` | Jest | The smoke test, the prototype API tests, the logging tests, and `test/dependency-rules.spec.ts`: it runs the dependency-cruiser config on a throwaway project and requires every rule to fire on a file that breaks it |
 | `build` | `tsc -p tsconfig.build.json` | The production build compiles |
+
+## Database tests
+
+Not part of `check`, which needs no database.
+
+```bash
+npm run db:up
+npm run test:db
+```
+
+`db:up` starts the Postgres 17 from `docker-compose.yml` on host port `55432`. `test:db` runs `test/**/*.db.spec.ts` with `jest.db.config.js`. Each spec file creates its own throwaway database (`tb_test_<random>`), applies the committed migrations with `prisma migrate deploy`, seeds the fixture, and drops the database when it finishes. The throwaway database is set to `America/Los_Angeles` and the test process runs with `TZ=Pacific/Kiritimati`, so a dependence on either zone fails a test (AC14). The failure tests use a TCP proxy in front of PostgreSQL (`test/helpers/tcp-proxy.ts`) to lose the database in the middle of a request, and a real deadlock between two transactions to prove the retry. `test/startup-failure.spec.ts` (part of `npm test`, no database) builds `main.ts` with `tsc` into `node_modules/.cache/` and runs it against a closed port. `TEST_DATABASE_URL` points the tests at another server (default `postgresql://postgres:postgres@localhost:55432/postgres`). For the development database: `npm run db:migrate`, then `npm run db:seed` (both read `DATABASE_URL`).
 
 ## Git hooks
 
@@ -31,10 +42,10 @@ A failing hook blocks the commit or push. Do not bypass it with `--no-verify`.
 
 ## Not checked
 
+- The database tests (`npm run test:db`): they need PostgreSQL, so neither `check` nor the hooks run them.
 - Markdown formatting and links.
 - No CI pipeline in Lab 1, so nothing runs on the server side yet; the hooks and `npm run check` are local.
 - Test coverage has no threshold.
-- That each dependency rule fails on a violation: the rules are configured and run in Lab 1, the proof is a Lab 2 task.
 
 ## Adding a check
 

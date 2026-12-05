@@ -1,18 +1,15 @@
-import 'reflect-metadata';
-import { NestFactory } from '@nestjs/core';
-import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from '../src/app.module.js';
+import { withStubPrisma } from './fakes/stub-prisma.service.js';
+import { createTestApp } from './helpers/create-app.js';
 
-// AC2: the app boots on the Fastify adapter and GET /health answers without a database.
+// AC8: the app boots on the Fastify adapter and GET /health answers with a stub PrismaService,
+// so with no database. (The real PrismaService stops start-up when the database is unreachable.)
 describe('GET /health (smoke)', () => {
   let app: NestFastifyApplication;
 
   beforeAll(async () => {
-    app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
-      logger: false,
-    });
-    await app.init();
-    await app.getHttpAdapter().getInstance().ready();
+    app = await createTestApp({ imports: [AppModule] }, withStubPrisma);
   });
 
   afterAll(async () => {

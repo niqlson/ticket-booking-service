@@ -19,10 +19,15 @@
     "depcruise": "depcruise src --config .dependency-cruiser.cjs",
     "prisma:validate": "prisma validate",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test:db": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.db.config.js",
+    "db:up": "docker compose up -d --wait",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "npm run build && prisma db seed",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run depcruise && npm run prisma:validate && npm test && npm run build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@nestjs/testing": "^12.6.3",
     "@types/jest": "^30.0.0",
     "@types/node": "^24.19.4",
     "dependency-cruiser": "^18.9.0",
@@ -39,6 +44,8 @@
     "@nestjs/platform-fastify": "^12.6.3",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "fastify": "^5.12.8",
+    "pino": "^10.4.0",
     "prisma": "^7.10.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
