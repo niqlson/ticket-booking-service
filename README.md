@@ -4,13 +4,13 @@ HTTP API for booking event seats. A user opens an event, looks at the seat map, 
 
 There is no real login. A user is whatever ID comes in the `X-User-Id` header.
 
-## Status: Lab 2 (working application)
+## Status: Lab 3 (testing)
 
-Scenarios F1–F5 work over HTTP on PostgreSQL: list events, view a seat map, hold a seat, confirm (confirm means paid, there is no payment step) or cancel it, and holds that expire. Two users never get the same seat: a row lock plus a partial unique index ([ADR 0004](docs/adr/0004-preventing-double-booking.md)). Every log line of a request carries its `processId`. Spec and acceptance criteria: [docs/lab-2/spec.md](docs/lab-2/spec.md).
+The application of Lab 2 is now tested at four levels: unit (`BookingsService`, covered completely), integration (real PostgreSQL), E2E (the built app as a separate process over HTTP) and mutation testing (StrykerJS). One command starts the database and runs the first three. Spec and acceptance criteria: [docs/lab-3/spec.md](docs/lab-3/spec.md); [Lab 2](docs/lab-2/spec.md) built the application: scenarios F1–F5 over HTTP on PostgreSQL, where two users never get the same seat (a row lock plus a partial unique index, [ADR 0004](docs/adr/0004-preventing-double-booking.md)) and every log line of a request carries its `processId`.
 
 ## Stack
 
-TypeScript (strict) on Node 24, NestJS with the Fastify adapter, Prisma with PostgreSQL, pino, Jest, ESLint, Prettier, dependency-cruiser. Why these: [ADR 0001](docs/adr/0001-nestjs-fastify.md) (NestJS on Fastify), [ADR 0002](docs/adr/0002-prisma.md) (Prisma), [ADR 0005](docs/adr/0005-postgresql.md) (PostgreSQL).
+TypeScript (strict) on Node 24, NestJS with the Fastify adapter, Prisma with PostgreSQL, pino, Jest, StrykerJS, ESLint, Prettier, dependency-cruiser. Why these: [ADR 0001](docs/adr/0001-nestjs-fastify.md) (NestJS on Fastify), [ADR 0002](docs/adr/0002-prisma.md) (Prisma), [ADR 0005](docs/adr/0005-postgresql.md) (PostgreSQL), [ADR 0006](docs/adr/0006-stryker-for-mutation-testing.md) (StrykerJS), [ADR 0007](docs/adr/0007-e2e-on-the-built-app.md) (E2E on the built app).
 
 ## Run
 
@@ -57,19 +57,30 @@ Errors look like `{"error":{"code","message"},"processId"}`; `401 USER_REQUIRED`
 ## Checks and tests
 
 ```bash
-npm run check     # format, lint, typecheck, dependency rules, prisma validate, tests, build: no database
-npm run test:db   # end-to-end and concurrency tests on throwaway databases; needs `npm run db:up`
+npm run check       # format, lint, typecheck, dependency rules, prisma validate, tests, unit coverage, build: no database
+npm run test:all    # starts the database, then unit, merged coverage (unit + integration) and E2E tests
+npm run mutation    # Stryker mutation tests, about 8 minutes, no database
 ```
 
-`test:db` includes 20 parallel holds on one seat giving exactly one success. `npm ci` also sets `core.hooksPath` to `.githooks`: pre-commit checks the staged content (format, lint, typecheck) and pre-push runs tests and the build. Details: [docs/standards/checks.md](docs/standards/checks.md).
+The levels, each also runnable alone:
+
+| Level | Command | Runs against |
+| --- | --- | --- |
+| Unit | `npm run test:unit` | `BookingsService` over fakes; 100% coverage required |
+| Integration | `npm run test:db` | real PostgreSQL, a throwaway database per file |
+| E2E | `npm run test:e2e` | the built app (`dist/main.js`) as a separate process, over HTTP |
+
+`test:all` needs Docker: it runs `npm run db:up` itself, stops at the first failing stage, and fails `test:coverage` under 90% branch coverage on `src/bookings/`, `retry.ts` and `db-errors.ts`. `test:db` includes 20 parallel holds on one seat giving exactly one success. `npm ci` also sets `core.hooksPath` to `.githooks`: pre-commit checks the staged content (format, lint, typecheck) and pre-push runs tests and the build. Details: [docs/standards/checks.md](docs/standards/checks.md).
 
 ## Docs
 
-- [docs/lab-2/spec.md](docs/lab-2/spec.md): what Lab 2 builds and its acceptance criteria ([Lab 1](docs/lab-1/spec.md))
+- [docs/lab-3/spec.md](docs/lab-3/spec.md): what Lab 3 tests and its acceptance criteria; [docs/lab-2/spec.md](docs/lab-2/spec.md) built the application ([Lab 1](docs/lab-1/spec.md))
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): modules, interaction, data model, state updates
 - [docs/adr/](docs/adr): architecture decision records
 - [docs/standards/](docs/standards): spec and ADR formats, Definition of Done, checks, coding standards
+- [docs/lab-3/mutation-report.md](docs/lab-3/mutation-report.md): mutation scores and the classified survivors
+- [docs/lab-3/audit.md](docs/lab-3/audit.md): three bugs the green tests missed, and the tests that now catch them
 - [docs/lab-2/audit.md](docs/lab-2/audit.md): top-3 shortcuts, N+1, behavior on failures ([Lab 1 audit](docs/lab-1/audit.md))
 - [docs/lab-2/DEFENSE.md](docs/lab-2/DEFENSE.md): defense notes for Lab 2
 - [docs/lab-1/DEFENSE.md](docs/lab-1/DEFENSE.md): defense notes for Lab 1
-- [ai/lab-1/](ai/lab-1), [ai/lab-2/](ai/lab-2): prompts and feedback log of the work done with AI
+- [ai/lab-1/](ai/lab-1), [ai/lab-2/](ai/lab-2), [ai/lab-3/](ai/lab-3): prompts and feedback log of the work done with AI
