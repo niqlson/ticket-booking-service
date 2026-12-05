@@ -31,10 +31,35 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      # Prettier, ESLint, tsc, dependency-cruiser, prisma validate, Jest (no database),
-      # test:unit with its 100% threshold, build.
-      - run: npm run check
+      - id: install
+        run: npm ci
+      # The scripts of `npm run check`, in its order, one step each (keep both lists in sync).
+      # Each runs even if an earlier check failed, so one run shows every failing check; none runs
+      # when the setup above failed. The job fails if any step fails.
+      - name: format:check (Prettier)
+        if: ${{ !cancelled() && steps.install.conclusion == 'success' }}
+        run: npm run format:check
+      - name: lint (ESLint)
+        if: ${{ !cancelled() && steps.install.conclusion == 'success' }}
+        run: npm run lint
+      - name: typecheck (tsc)
+        if: ${{ !cancelled() && steps.install.conclusion == 'success' }}
+        run: npm run typecheck
+      - name: depcruise (dependency-cruiser)
+        if: ${{ !cancelled() && steps.install.conclusion == 'success' }}
+        run: npm run depcruise
+      - name: prisma:validate (Prisma schema)
+        if: ${{ !cancelled() && steps.install.conclusion == 'success' }}
+        run: npm run prisma:validate
+      - name: test (Jest, no database)
+        if: ${{ !cancelled() && steps.install.conclusion == 'success' }}
+        run: npm run test
+      - name: test:unit (unit tests, 100% coverage)
+        if: ${{ !cancelled() && steps.install.conclusion == 'success' }}
+        run: npm run test:unit
+      - name: build (production build)
+        if: ${{ !cancelled() && steps.install.conclusion == 'success' }}
+        run: npm run build
 
   db-tests:
     name: db-tests

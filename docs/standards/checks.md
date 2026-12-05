@@ -84,7 +84,7 @@ GitHub Actions, `.github/workflows/ci.yml` ([ADR 0008](../adr/0008-github-action
 
 | Job | Runs | Fails when |
 | --- | --- | --- |
-| `check` | `npm run check` | Any row of the table at the top fails |
+| `check` | The scripts of `npm run check`, one step each, in the same order. Each runs even after an earlier one failed, so a run shows every failing check; none runs if checkout or `npm ci` failed. Keep the steps in sync with the `check` script | Any row of the table at the top fails |
 | `db-tests` | `npm run test:coverage`, `npm run test:e2e` | An integration or E2E test fails, or branch coverage is under its threshold |
 | `docker` | `docker build --build-arg GIT_SHA=<sha>`, then the image on an empty database | The image does not build, migrations do not run at start, `/version` does not serve the commit within 90 s, `/health` or `/ready` is not 200, or the container runs as root |
 | `commitlint` | `commitlint --from <base> --to <head>` (PRs only) | A commit of the PR breaks Conventional Commits or uses an unknown type or scope |
