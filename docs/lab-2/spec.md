@@ -13,10 +13,10 @@ F1–F5 from [Lab 1](../lab-1/spec.md); `X-User-Id` required everywhere. Confirm
 - **Logging:** pino JSON lines; a mixin adds `processId` and `userId` to every line, Nest's logs included. A Prisma client extension logs each DB operation and outcome.
 - **Errors:** one global exception filter; services throw typed domain errors. Body `{"error":{"code","message"},"processId"}`: `400`, `401 USER_REQUIRED`, `403 NOT_OWNER`, `404`, `409 SEAT_TAKEN | INVALID_STATE | HOLD_EXPIRED`, `503 DB_UNAVAILABLE`, `500`.
 - **Hold:** one transaction: lock the seat row (`SELECT … FOR UPDATE`), expire the seat's old `HELD` rows, return the caller's own active hold if any, else insert `HELD` with `expiresAt = now + HOLD_TTL_SECONDS` (default 300). Confirm and cancel are one conditional `UPDATE` each.
-- **Time:** all time columns are `timestamptz` and every connection runs in UTC (Prisma's pg adapter assumes UTC), so expiry ignores the database and process time zone.
-- **Safety net:** partial unique index on `bookings(seat_id)` where `status IN ('HELD','CONFIRMED')`, declared in `schema.prisma` (`partialIndexes` preview, ADR 0002), in a committed migration. A violation (`23505`) becomes `SeatTaken`, mapped to `409`, not retried.
+- **Schema:** `events(id, name, starts_at)`, `seats(id, event_id, label)`, `bookings(id, seat_id, user_id, status, expires_at, created_at, updated_at)`; status `HELD | CONFIRMED | CANCELLED | EXPIRED`; time columns `timestamptz`; a partial unique index on `bookings(seat_id)` where `status IN ('HELD','CONFIRMED')` keeps one active booking per seat.
+- **Time:** every connection runs in UTC (Prisma's pg adapter assumes UTC), so with `timestamptz` columns expiry ignores the database and process time zone.
+- **Safety net:** that index is declared in `schema.prisma` (`partialIndexes` preview, ADR 0002) and a committed migration. A violation (`23505`) becomes `SeatTaken`, mapped to `409`, not retried.
 - **Failures:** transactions retry 3 times on `40001` and `40P01`; an unreachable or timed-out DB gives `503`, no retry. `PrismaService` runs `SELECT now()` on bootstrap; the process exits on failure. `/health` never queries it; only the smoke test boots without a DB, with a stub `PrismaService`.
-- **Environment:** `docker-compose.yml` (Postgres 17, host port `55432`); `prisma db seed` loads the fixture; DB tests use a throwaway database in a non-UTC zone, under a non-UTC `TZ`.
 
 ## Acceptance criteria
 - [x] **AC1** Prototype: a Jest test with no database drives F1–F5 over HTTP on in-memory repositories (committed before the Prisma step); the same scenarios pass on Postgres in `npm run test:db`.
