@@ -21,6 +21,7 @@
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:unit": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.unit.config.js --coverage",
     "test:db": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.db.config.js",
+    "test:e2e": "npm run build && node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.e2e.config.js",
     "db:up": "docker compose up -d --wait",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "npm run build && prisma db seed",
