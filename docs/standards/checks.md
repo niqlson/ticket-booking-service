@@ -68,6 +68,7 @@ Plain scripts in `.githooks/`, enabled by the `prepare` script (`git config core
 | --- | --- | --- |
 | `pre-commit` | `format:check`, `lint`, `typecheck` | The **staged content**: the index is exported to a temporary directory and checked there, so unstaged edits on disk do not matter and the working tree is never touched |
 | `pre-push` | `test`, `build` | The working tree |
+| `commit-msg` | commitlint, `commitlint.config.js` | The commit message: Conventional Commits with the types and scopes in [coding-standards.md](coding-standards.md#commits) |
 
 A failing hook blocks the commit or push. Do not bypass it with `--no-verify`.
 
