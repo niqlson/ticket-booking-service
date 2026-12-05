@@ -119,8 +119,8 @@ jobs:
 
   # CD: a push to main (a merged PR) goes to staging once CI is green. The runner only pushes the
   # image and calls Render's deploy hook: it never gets the staging DATABASE_URL and uses no SSH.
-  # Render starts the new container, which migrates itself; traffic moves to it only when its
-  # /ready health check passes, and the old one serves until then.
+  # Render starts the new container, which migrates itself before it listens; traffic moves to it
+  # only when its /health check passes, and the old one serves until then (docs/adr/0011).
   deploy:
     name: deploy
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

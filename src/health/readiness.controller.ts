@@ -10,8 +10,9 @@ export interface ReadinessStatus {
 export class ReadinessController {
   constructor(private readonly health: HealthService) {}
 
-  // Readiness: 200 only when the database answers, so Render routes no traffic to a new instance
-  // before then (docs/lab-4/spec.md, Design: Endpoints). /health stays liveness only.
+  // Readiness: 200 only when the database answers (docs/lab-4/spec.md, Design: Endpoints). For
+  // people and monitoring only: it is not Render's health check, which would restart every
+  // instance while the database is down (docs/adr/0011). /health stays liveness only.
   @Get()
   async check(@Res({ passthrough: true }) reply: FastifyReply): Promise<ReadinessStatus> {
     if (await this.health.isReady()) return { status: 'ready' };

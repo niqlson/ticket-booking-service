@@ -73,6 +73,7 @@ describe('GET /version, /ready and /health', () => {
     expect(res.json()).toEqual({ status: 'not ready' });
   });
 
+  // AC13: Render's health check stays green during a database outage, so no restart loop.
   it('/health returns 200 with the database down and never pings it', async () => {
     repository.up = false;
     const res = await app.inject({ method: 'GET', url: '/health' });

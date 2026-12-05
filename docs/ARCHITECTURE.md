@@ -11,7 +11,7 @@ Lab 1 built `app`, `health` and `infra/prisma` ([lab-1/spec.md](lab-1/spec.md)).
 | Module | Responsibility | Depends on |
 | --- | --- | --- |
 | `app` (`main.ts`, `AppModule`) | Starts Nest on the Fastify adapter and wires the modules | all modules |
-| `health` | `GET /health` liveness answer with no database access; `GET /ready` (200 only while the database answers, the health check that gates a deploy); `GET /version` (the commit SHA baked into the image) | `infra/prisma` (for `/ready` only) |
+| `health` | `GET /health` liveness answer with no database access; `GET /ready` (200 only while the database answers; for people and monitoring, not Render's health check); `GET /version` (the commit SHA baked into the image) | `infra/prisma` (for `/ready` only) |
 | `events` | Events and their seats (read side): `GET /events`; `PrismaEventsRepository` | `common`, `infra/context`, `infra/prisma` |
 | `bookings` | Seat map, hold, confirm, cancel, expiry; `POST /bookings`, `GET /bookings/:id`, `GET /events/:id/seats`; `PrismaBookingsRepository` (hold transaction, conditional updates) | `events` (through `EventsService`), `common`, `infra/context`, `infra/clock`, `infra/prisma` |
 | `common` | Domain errors and the one global exception filter; the UUID pattern | `infra/context` (the filter reads the process id) |
@@ -144,14 +144,14 @@ flowchart LR
   deploy -->|"deploy hook + imgURL"| render[Render]
   render -->|pull| ghcr
   render --> green["new container<br/>dist/start.js"]
-  green -->|"migrate, then /ready = 200"| switch{{traffic switch}}
+  green -->|"migrate, listen, then /health = 200"| switch{{traffic switch}}
   blue["old container"] -.->|serves until the switch| users([Internet])
   switch --> users
   green --> neon[(Neon PostgreSQL)]
   deploy -->|"poll /version = sha"| users
 ```
 
-The runner never holds the staging `DATABASE_URL` and uses no SSH: it pushes an image and calls one URL. Render keeps routing traffic to the old container until the new one passes its health check on `/ready` ([ADR 0009](adr/0009-render-and-neon-for-staging.md)).
+The runner never holds the staging `DATABASE_URL` and uses no SSH: it pushes an image and calls one URL. Render keeps routing traffic to the old container until the new one passes its health check on `/health` ([ADR 0009](adr/0009-render-and-neon-for-staging.md)). That gates the switch because the new container listens only after its migrations and its start-up database check. `/ready` is not the health check: Render restarts instances that fail it, so a database outage would become a restart loop ([ADR 0011](adr/0011-render-health-check-on-health.md)).
 
 Container start (`src/start.ts`, [ADR 0010](adr/0010-migrations-at-container-start.md)):
 
@@ -162,10 +162,9 @@ sequenceDiagram
   participant R as Render health check
   S->>DB: 1. prisma migrate deploy (lock_timeout 5s)
   S->>DB: 2. data migrations, each once, in a transaction
-  S->>S: 3. app listens
-  R->>S: GET /ready
-  S->>DB: SELECT 1
-  S-->>R: 200, traffic moves here
+  S->>DB: 3. start-up check (SELECT now()), then the app listens
+  R->>S: GET /health
+  S-->>R: 200 (no database query), traffic moves here
   S->>DB: 4. CREATE INDEX CONCURRENTLY (background, failure only logged)
 ```
 
@@ -181,3 +180,4 @@ sequenceDiagram
 - [ADR 0008: GitHub Actions for CI, commitlint for commit messages](adr/0008-github-actions-and-commitlint.md)
 - [ADR 0009: Render for staging, Neon for its database](adr/0009-render-and-neon-for-staging.md)
 - [ADR 0010: Migrations at container start, in separate schema, data and index steps](adr/0010-migrations-at-container-start.md)
+- [ADR 0011: Render's health check on /health, not /ready](adr/0011-render-health-check-on-health.md)

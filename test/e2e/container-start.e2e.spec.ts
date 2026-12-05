@@ -23,7 +23,8 @@ function position(logs: LogLine[], msg: string): number {
 
 // AC6: the container entry (`dist/start.js`) on an empty database: schema and data migrations
 // before the app listens, the index step after it, a failed index does not stop the app, no seed,
-// and a second start changes nothing.
+// and a second start changes nothing. AC13: the app listens (so /health, Render's health check,
+// can pass) only after the migrations.
 describe('container start sequence', () => {
   let dir: string;
   let env: Record<string, string>;

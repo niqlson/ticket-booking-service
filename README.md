@@ -14,7 +14,7 @@ Earlier labs: [Lab 3](docs/lab-3/spec.md) tested the application at four levels 
 
 ## Stack
 
-TypeScript (strict) on Node 24, NestJS with the Fastify adapter, Prisma with PostgreSQL, pino, Jest, StrykerJS, ESLint, Prettier, dependency-cruiser, commitlint; Docker, GitHub Actions, Render. Why these: [ADR 0001](docs/adr/0001-nestjs-fastify.md) (NestJS on Fastify), [ADR 0002](docs/adr/0002-prisma.md) (Prisma), [ADR 0005](docs/adr/0005-postgresql.md) (PostgreSQL), [ADR 0006](docs/adr/0006-stryker-for-mutation-testing.md) (StrykerJS), [ADR 0007](docs/adr/0007-e2e-on-the-built-app.md) (E2E on the built app), [ADR 0008](docs/adr/0008-github-actions-and-commitlint.md) (GitHub Actions, commitlint), [ADR 0009](docs/adr/0009-render-and-neon-for-staging.md) (Render, Neon), [ADR 0010](docs/adr/0010-migrations-at-container-start.md) (migrations at container start).
+TypeScript (strict) on Node 24, NestJS with the Fastify adapter, Prisma with PostgreSQL, pino, Jest, StrykerJS, ESLint, Prettier, dependency-cruiser, commitlint; Docker, GitHub Actions, Render. Why these: [ADR 0001](docs/adr/0001-nestjs-fastify.md) (NestJS on Fastify), [ADR 0002](docs/adr/0002-prisma.md) (Prisma), [ADR 0005](docs/adr/0005-postgresql.md) (PostgreSQL), [ADR 0006](docs/adr/0006-stryker-for-mutation-testing.md) (StrykerJS), [ADR 0007](docs/adr/0007-e2e-on-the-built-app.md) (E2E on the built app), [ADR 0008](docs/adr/0008-github-actions-and-commitlint.md) (GitHub Actions, commitlint), [ADR 0009](docs/adr/0009-render-and-neon-for-staging.md) (Render, Neon), [ADR 0010](docs/adr/0010-migrations-at-container-start.md) (migrations at container start), [ADR 0011](docs/adr/0011-render-health-check-on-health.md) (Render's health check on `/health`).
 
 ## Run
 

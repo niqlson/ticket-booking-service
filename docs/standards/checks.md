@@ -111,7 +111,7 @@ Render free web service and Neon free PostgreSQL ([ADR 0009](../adr/0009-render-
 
 1. **Neon:** create a project, then copy the **direct** (not pooled) connection string with `sslmode=require`. `prisma migrate deploy` needs a direct connection.
 2. **GHCR:** after the first `deploy` run has pushed `ghcr.io/niqlson/ticket-booking-service`, set the package's visibility to Public. Otherwise Render needs a registry credential.
-3. **Render:** New → Web Service → Existing image `ghcr.io/niqlson/ticket-booking-service:latest`, instance type Free. Environment `DATABASE_URL` = the Neon string. Settings → Health Check Path `/ready`. No disk.
+3. **Render:** New → Web Service → Existing image `ghcr.io/niqlson/ticket-booking-service:latest`, instance type Free. Environment `DATABASE_URL` = the Neon string. Settings → Health Check Path `/health`, **not** `/ready`: Render restarts an instance that fails its health check, so `/ready` would restart every instance in a loop while the database is down ([ADR 0011](../adr/0011-render-health-check-on-health.md)). No disk.
 4. **GitHub:** secret `RENDER_DEPLOY_HOOK_URL` (Render → Settings → Deploy Hook) and variable `STAGING_URL` (`https://<service>.onrender.com`, no trailing slash).
 5. **Seed once,** from a developer machine: `DATABASE_URL=<neon> npm run db:seed`.
 

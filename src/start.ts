@@ -5,8 +5,9 @@ import { runSchemaMigrations } from './infra/migrations/schema-migrations.js';
 import { createPino } from './infra/logging/logger.js';
 
 // The container entry point, the same on staging and prod (docs/lab-4/spec.md, Design: Container
-// start; docs/adr/0010). Schema and data migrations finish before the app listens, so /ready
-// cannot pass and the platform sends no traffic until they are done. Indexes are built after the
+// start; docs/adr/0010). Schema and data migrations, and PrismaService's start-up database check,
+// finish before the app listens, so Render's health check on /health cannot pass and no traffic
+// arrives until they are done (docs/adr/0011): keep this order. Indexes are built after the
 // app listens, outside the start-up path: a slow or failed index never fails the start. Seed data
 // is never loaded here.
 const log = createPino();
