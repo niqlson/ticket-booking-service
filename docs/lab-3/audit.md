@@ -27,6 +27,14 @@ git worktree add ../tb-old 78f8dae   # then apply the diff there and run: npm te
 
 **New test** (`test/error-handling.spec.ts`): *logs a 500 as an error with its status, code and processId*, plus *logs a refused request as a warning with the reason* for a `409` and a `403`. With the bug, the first fails: no `request failed` line at level 50.
 
+**What was agreed, and what replaced it.** The case agreed for item 1 was in the pipe: `HoldBookingPipe` accepting an array as `seatId`, found by the survivor that removes the `typeof value.seatId === 'string'` check (mutant `126` in the baseline run; fixed by `e345a64`, tests *rejects an array holding a valid uuid* and *rejects an object that prints as a uuid*). It was replaced by the filter case above, without asking first. Why:
+
+- With that check removed the file does not compile: `tsc` reports TS2345 (`unknown` is not assignable to `string`) at `return { seatId: value.seatId }`. This is the compile-invalid kind of mutant the TypeScript checker leaves out of the score ([report](mutation-report.md)).
+- So the "old suite stayed green" proof failed. The old suite (`78f8dae`) had 1 failed test out of 162, the start-up test that builds the app with `tsc`, and no pipe test failed. That failure is the compiler, not a test that missed the bug. The bug could not be shown as "green tests missed it".
+- I replaced it with `status > 500`, a survivor that compiles, and the old suite passes (14 suites, 162 tests).
+
+The array bug is real: a client sending `{"seatId": ["<uuid>"]}` was accepted before `e345a64`, because the unit tests never sent an array. It is only that this exact mutation cannot be run as written, so this audit does not use it as a proof. A type-valid version would need a cast, for example `String(value.seatId)`, which I did not try.
+
 ## 2. A lost expiry race returns the stale booking (`bookings.service.ts`)
 
 ```diff
