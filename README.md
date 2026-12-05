@@ -8,7 +8,7 @@ There is no real login. A user is whatever ID comes in the `X-User-Id` header.
 
 Every PR to `main` runs CI (GitHub Actions): format, lint, types, dependency rules, build, unit, integration and E2E tests with coverage thresholds, a Docker image started on an empty database, and Conventional Commits on every commit. A ruleset blocks the merge until all of it is green. A merge to `main` deploys the commit to staging on Render automatically; `GET /version` there returns the deployed commit. Spec: [docs/lab-4/spec.md](docs/lab-4/spec.md); CI jobs, merge settings and staging setup: [docs/standards/checks.md](docs/standards/checks.md#ci).
 
-**Staging:** _(URL added once the Render service exists)_
+**Staging:** <https://ticket-booking-service-42by.onrender.com> (`GET /version` returns the deployed commit; a free instance sleeps after 15 idle minutes, so the first request can take about a minute).
 
 Earlier labs: [Lab 3](docs/lab-3/spec.md) tested the application at four levels (unit, integration, E2E, mutation). [Lab 2](docs/lab-2/spec.md) built it: scenarios F1–F5 over HTTP on PostgreSQL, where two users never get the same seat (a row lock plus a partial unique index, [ADR 0004](docs/adr/0004-preventing-double-booking.md)) and every log line of a request carries its `processId`.
 
@@ -96,7 +96,7 @@ The levels, each also runnable alone:
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): modules, interaction, data model, state updates, deployment
 - [docs/adr/](docs/adr): architecture decision records
 - [docs/standards/](docs/standards): spec and ADR formats, Definition of Done, checks (including CI, merge policy and staging setup), coding standards
-- [docs/lab-4/audit.md](docs/lab-4/audit.md): the throwaway PR that CI blocked, run by run, and the top-3 review fixes
+- [docs/lab-4/audit.md](docs/lab-4/audit.md): the throwaway PR that CI blocked, the first deploy to staging, staging over the internet, and the top-3 review fixes
 - [docs/lab-3/mutation-report.md](docs/lab-3/mutation-report.md): mutation scores and the classified survivors
 - [docs/lab-3/audit.md](docs/lab-3/audit.md): three bugs the green tests missed, and the tests that now catch them
 - [docs/lab-3/DEFENSE.md](docs/lab-3/DEFENSE.md): defense notes for Lab 3
