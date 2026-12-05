@@ -80,6 +80,7 @@ The levels, each also runnable alone:
 - [docs/standards/](docs/standards): spec and ADR formats, Definition of Done, checks, coding standards
 - [docs/lab-3/mutation-report.md](docs/lab-3/mutation-report.md): mutation scores and the classified survivors
 - [docs/lab-3/audit.md](docs/lab-3/audit.md): three bugs the green tests missed, and the tests that now catch them
+- [docs/lab-3/DEFENSE.md](docs/lab-3/DEFENSE.md): defense notes for Lab 3
 - [docs/lab-2/audit.md](docs/lab-2/audit.md): top-3 shortcuts, N+1, behavior on failures ([Lab 1 audit](docs/lab-1/audit.md))
 - [docs/lab-2/DEFENSE.md](docs/lab-2/DEFENSE.md): defense notes for Lab 2
 - [docs/lab-1/DEFENSE.md](docs/lab-1/DEFENSE.md): defense notes for Lab 1
