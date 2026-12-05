@@ -1,4 +1,5 @@
 import base from './jest.config.js';
+import { typedTransform } from './jest.typed-transform.js';
 
 /**
  * Unit level: `test/unit/` only, no database, no HTTP. The coverage threshold applies to the unit
@@ -6,19 +7,7 @@ import base from './jest.config.js';
  */
 export default {
   ...base,
-  // A type-aware compile (not per-file): with `isolatedModules`, TypeScript emits a `typeof X ===
-  // 'undefined'` branch for every constructor parameter type, and those count as uncovered branches.
-  transform: {
-    '^.+\\.ts$': [
-      'ts-jest',
-      {
-        useESM: true,
-        tsconfig: 'tsconfig.unit.json',
-        // 151002: ts-jest's note that module "nodenext" is meant for isolatedModules. It still works here.
-        diagnostics: { ignoreCodes: [151002] },
-      },
-    ],
-  },
+  transform: typedTransform,
   roots: ['<rootDir>/test/unit'],
   collectCoverageFrom: ['src/bookings/bookings.service.ts'],
   coverageThreshold: {
