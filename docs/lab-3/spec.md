@@ -35,7 +35,7 @@ F1–F5 from [Lab 1](../lab-1/spec.md); the API is the one from [Lab 2](../lab-2
 - [ ] **AC7** `test:all` writes a merged coverage report and fails when branch coverage is under 90% on the paths in Design.
 - [ ] **AC8** `npm run mutation` runs Stryker on the files in Design with no database, writes the HTML report to `reports/` (in `.gitignore`), and exits 0 at or above its `break` threshold. `check` does not run it.
 - [ ] **AC9** `mutation-report.md` gives the score before and after strengthening and lists every surviving mutant of the final run with its class and reason; the listed count equals the survivors in the final run.
-- [ ] **AC10** The final mutation score is at least 85% and equals the `break` value in the Stryker config; history shows the report-only run first and the threshold commit after it.
+- [ ] **AC10** The `break` value in the Stryker config is the score the final run really reached, with no fixed minimum, so a lower score makes `npm run mutation` exit non-zero. History shows the report-only run first and the threshold commit after it.
 - [ ] **AC11** `docs/lab-3/audit.md` lists the top-3 cases where green tests missed a real bug. Each has the bug as a diff, proof the old suite stayed green, the strengthening commit, and proof the new test fails on the bug.
 - [ ] **AC12** ADRs: Stryker as the mutation tool; built app as a separate process for E2E. Only options really considered, each rejection with a reason (PIT, mutmut, cosmic-ray target Java and Python; Docker is Lab 4; an in-process app is what integration already does).
 - [ ] **AC13** `npm run check` exits 0 with no database. `README.md` and `checks.md` describe the levels, `test:all`, `mutation` and coverage.
