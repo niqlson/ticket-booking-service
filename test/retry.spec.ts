@@ -95,6 +95,27 @@ describe('withRetry', () => {
     });
   });
 
+  // Jitter keeps transactions that collided from retrying in step, so it must come from Math.random.
+  it('adds jitter of up to 20 ms taken from Math.random', async () => {
+    const waits: number[] = [];
+    const original = Math.random;
+    Math.random = () => 0.5;
+    try {
+      await withRetry(flaky(2).fn, {
+        retries: 3,
+        shouldRetry: isRetryable,
+        sleep: (ms) => {
+          waits.push(ms);
+          return Promise.resolve();
+        },
+      });
+    } finally {
+      Math.random = original;
+    }
+
+    expect(waits).toEqual([30, 50]);
+  });
+
   it('really waits when no sleep is given', async () => {
     const op = flaky(1);
     const started = performance.now();
