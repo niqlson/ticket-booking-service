@@ -1,4 +1,4 @@
-# Lab 4 audit: does CI really block a dirty PR?
+# Lab 4 audit: CI blocks a dirty PR, CD deploys main
 
 ## 1. The throwaway PR (AC4)
 
@@ -57,7 +57,52 @@ Steps of the `check` job (each runs even after an earlier one failed, `a0ba66f`)
 
 Trail: [`ai/lab-4/08-health-check-path.md`](../../ai/lab-4/08-health-check-path.md), [`09-audit-branch.md`](../../ai/lab-4/09-audit-branch.md), [`10-independent-check-steps.md`](../../ai/lab-4/10-independent-check-steps.md).
 
-## 3. Still to add
+## 3. A merge to `main` deploys (AC8)
 
-- **AC8:** the run URL of a merge to `main` whose `deploy` job ends green.
-- **AC10:** the free-tier health-check setting confirmed in the Render dashboard, and the `wait-for-version.sh` log of a deploy (old SHA, then new SHA, no non-2xx answer).
+**Merge:** PR [#4](https://github.com/niqlson/ticket-booking-service/pull/4) merged on 2026-12-05 at 20:17:31 UTC as merge commit [`c5fd612`](https://github.com/niqlson/ticket-booking-service/commit/c5fd6123f99c39062468853a30142cd1a8377c8d). **Run:** [47564533120](https://github.com/niqlson/ticket-booking-service/actions/runs/47564533120) (event `push`, branch `main`).
+
+| Attempt | Jobs | `deploy` |
+| --- | --- | --- |
+| 1 | `check`, `db-tests`, `docker` green; `commitlint` skipped (PRs only) | [**failure**](https://github.com/niqlson/ticket-booking-service/actions/runs/47564533120/job/145813596768), as designed: it pushed `:c5fd612` and `:latest`, then stopped with `Set the RENDER_DEPLOY_HOOK_URL secret and the STAGING_URL variable (docs/standards/checks.md, Staging), then re-run this job. The image is pushed.` |
+| 2 (re-run of `deploy`) | same | [**success**](https://github.com/niqlson/ticket-booking-service/actions/runs/47564533120/job/145819945146), 20:39:39–20:40:50 UTC |
+
+Between the attempts the author did the staging setup in [`checks.md`](../standards/checks.md#staging): Neon, the Render service (health-check path `/health`), the public GHCR package, the hook secret and the `STAGING_URL` variable, and the seed.
+
+Log of attempt 2, abridged:
+
+```text
+--tag ghcr.io/niqlson/ticket-booking-service:c5fd6123f99c39062468853a30142cd1a8377c8d --tag ghcr.io/niqlson/ticket-booking-service:latest --push .
+pushing manifest for ghcr.io/niqlson/ticket-booking-service:c5fd6123f99c39062468853a30142cd1a8377c8d@sha256:0eb9e0d24c5b8bc2a3efda3b6d21b77d23f7bdb696723c969d5f0119eeb220ca
+HOOK: ***
+Render deploy hook answered 200
+20:40:44 200 c5fd6123f99c39062468853a30142cd1a8377c8d
+OK: https://ticket-booking-service-42by.onrender.com serves c5fd6123f99c39062468853a30142cd1a8377c8d after 1 polls (0 non-2xx)
+```
+
+GitHub recorded the deployment to the `staging` environment (state `success`, URL `https://ticket-booking-service-42by.onrender.com`).
+
+**What this run does not show.** The first poll already returned the merged SHA. Before attempt 1 there was no image in GHCR, so the Render service was created from the image attempt 1 pushed, which is this commit. The run proves that staging serves the merged commit with no manual step after the one-time setup. It does not show a switch from an older version to a newer one; that is AC10.
+
+**No staging database and no SSH on the runner.** The only `DATABASE_URL` values in `.github/workflows/ci.yml` point at the runner's own service container (`localhost:55432`, in `TEST_DATABASE_URL` and the `docker` job). The staging connection string exists only in Render's environment. The only secret is the deploy hook URL, which is masked in the log (`HOOK: ***`). There is no SSH step.
+
+## 4. Staging is reachable from the internet (AC9)
+
+URL: <https://ticket-booking-service-42by.onrender.com> (also in [README.md](../../README.md)). Checked from a developer machine at 2026-12-05 20:47:53 UTC, when `main` was at `c5fd612`:
+
+```text
+$ curl https://ticket-booking-service-42by.onrender.com/version
+{"sha":"c5fd6123f99c39062468853a30142cd1a8377c8d"}        200
+$ curl https://ticket-booking-service-42by.onrender.com/health
+{"status":"ok"}                                            200
+$ curl https://ticket-booking-service-42by.onrender.com/ready
+{"status":"ready"}                                         200
+$ curl -H 'x-user-id: audit' https://ticket-booking-service-42by.onrender.com/events
+[{"id":"00000001-0000-4000-8000-000000000001","name":"Jazz Night","startsAt":"2027-03-12T19:00:00.000Z"},
+ {"id":"00000001-0000-4000-8000-000000000002","name":"Symphony Evening","startsAt":"2027-04-02T18:30:00.000Z"}]   200
+```
+
+`/version` is `main`'s HEAD, and `/events` returns the two seeded events.
+
+## 5. Health-check-gated switch (AC10)
+
+The evidence is the `deploy` run of the merge of the PR that brings this file to `main`: its `wait-for-version.sh` log, old SHA first, then the new one. It cannot be in this file, so the author links it in a comment on that PR.
