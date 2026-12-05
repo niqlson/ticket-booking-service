@@ -28,6 +28,9 @@ const OTHER_SEAT = FIXTURE_SEATS[1];
 class RacingRepository extends InMemoryBookingsRepository {
   beforeConfirm?: () => void;
   beforeCancel?: () => void;
+  beforeExpire?: () => void;
+  /** How often the service tried to write, whatever the outcome. */
+  calls = { confirm: 0, cancel: 0, expire: 0 };
   confirmResult: 'real' | 'null' = 'real';
   cancelResult: 'real' | 'null' = 'real';
   expireResult: 'real' | 'null' = 'real';
@@ -35,16 +38,20 @@ class RacingRepository extends InMemoryBookingsRepository {
   private expireWasNull = false;
 
   override async confirm(id: string, now: Date): Promise<Booking | null> {
+    this.calls.confirm++;
     this.beforeConfirm?.();
     return this.confirmResult === 'null' ? null : super.confirm(id, now);
   }
 
   override async cancel(id: string, now: Date): Promise<Booking | null> {
+    this.calls.cancel++;
     this.beforeCancel?.();
     return this.cancelResult === 'null' ? null : super.cancel(id, now);
   }
 
   override async expire(id: string, now: Date): Promise<Booking | null> {
+    this.calls.expire++;
+    this.beforeExpire?.();
     if (this.expireResult === 'null') {
       this.expireWasNull = true;
       return null;
@@ -61,6 +68,10 @@ class RacingRepository extends InMemoryBookingsRepository {
     return super.cancel(id, now);
   }
 
+  realExpire(id: string, now: Date): Promise<Booking | null> {
+    return super.expire(id, now);
+  }
+
   override async findById(id: string): Promise<Booking | null> {
     if (this.expireWasNull && this.findByIdAfterNullExpire === 'null') return null;
     return super.findById(id);
@@ -72,11 +83,22 @@ describe('BookingsService', () => {
   let repository: RacingRepository;
   let service: BookingsService;
 
+  // The service logs through Nest's Logger; a test reads the entries back.
+  const logged: Record<string, unknown>[] = [];
+  const entry = (message: unknown): void => {
+    logged.push(message as Record<string, unknown>);
+  };
+
   beforeAll(() => {
+    Logger.overrideLogger({ log: entry, warn: entry, error: entry });
+  });
+
+  afterAll(() => {
     Logger.overrideLogger(false);
   });
 
   beforeEach(() => {
+    logged.length = 0;
     clock = new FakeClock();
     repository = new RacingRepository();
     service = new BookingsService(
@@ -448,6 +470,142 @@ describe('BookingsService', () => {
       await expect(as('alice', () => service.cancel(booking.id))).rejects.toBeInstanceOf(
         InvalidStateError,
       );
+    });
+  });
+  describe('error messages', () => {
+    it('names the booking in NotFound', async () => {
+      await expect(
+        as('alice', () => service.get('00000000-0000-4000-8000-00000000dead')),
+      ).rejects.toThrow('Booking not found');
+    });
+
+    it('says which state a booking cannot be confirmed or cancelled from', async () => {
+      const booking = await hold('alice');
+      await as('alice', () => service.cancel(booking.id));
+
+      await expect(as('alice', () => service.confirm(booking.id))).rejects.toThrow(
+        'A CANCELLED booking cannot be confirmed',
+      );
+
+      const expired = await hold('bob', OTHER_SEAT.id);
+      clock.advanceSeconds(TTL_SECONDS);
+      await expect(as('bob', () => service.cancel(expired.id))).rejects.toThrow(
+        'A EXPIRED booking cannot be cancelled',
+      );
+    });
+  });
+
+  describe('log entries (every one carries the ids that trace a request)', () => {
+    it('logs a new hold with the seat and the booking', async () => {
+      const booking = await hold('alice');
+
+      expect(logged).toEqual([{ msg: 'seat held', seatId: SEAT.id, bookingId: booking.id }]);
+    });
+
+    it('logs a repeated hold as such, with the seat and the booking', async () => {
+      const booking = await hold('alice');
+      logged.length = 0;
+
+      await hold('alice');
+
+      expect(logged).toEqual([
+        { msg: 'seat already held by the caller', seatId: SEAT.id, bookingId: booking.id },
+      ]);
+    });
+
+    it('logs a confirm once, and not a repeated confirm', async () => {
+      const booking = await hold('alice');
+      logged.length = 0;
+
+      await as('alice', () => service.confirm(booking.id));
+      await as('alice', () => service.confirm(booking.id));
+
+      expect(logged).toEqual([{ msg: 'booking confirmed', bookingId: booking.id }]);
+    });
+
+    it('logs a cancel once, and not a repeated cancel', async () => {
+      const booking = await hold('alice');
+      logged.length = 0;
+
+      await as('alice', () => service.cancel(booking.id));
+      await as('alice', () => service.cancel(booking.id));
+
+      expect(logged).toEqual([{ msg: 'booking cancelled', bookingId: booking.id }]);
+    });
+
+    it('logs an expiry when a hold past its time is read', async () => {
+      const booking = await hold('alice');
+      clock.advanceSeconds(TTL_SECONDS);
+      logged.length = 0;
+
+      await as('alice', () => service.get(booking.id));
+
+      expect(logged).toEqual([{ msg: 'hold expired', bookingId: booking.id }]);
+    });
+  });
+
+  describe('no write when nothing can change', () => {
+    it('does not try to confirm a booking that is not HELD', async () => {
+      const cancelled = await hold('alice');
+      await as('alice', () => service.cancel(cancelled.id));
+      const confirmed = await hold('bob', OTHER_SEAT.id);
+      await as('bob', () => service.confirm(confirmed.id));
+      repository.calls.confirm = 0;
+
+      await as('bob', () => service.confirm(confirmed.id));
+      await expect(as('alice', () => service.confirm(cancelled.id))).rejects.toBeInstanceOf(
+        InvalidStateError,
+      );
+
+      expect(repository.calls.confirm).toBe(0);
+    });
+
+    it('does not try to cancel a booking that is already CANCELLED or EXPIRED', async () => {
+      const cancelled = await hold('alice');
+      await as('alice', () => service.cancel(cancelled.id));
+      const expired = await hold('bob', OTHER_SEAT.id);
+      clock.advanceSeconds(TTL_SECONDS);
+      repository.calls.cancel = 0;
+
+      await as('alice', () => service.cancel(cancelled.id));
+      await expect(as('bob', () => service.cancel(expired.id))).rejects.toBeInstanceOf(
+        InvalidStateError,
+      );
+
+      expect(repository.calls.cancel).toBe(0);
+    });
+
+    it('does not try to expire a CONFIRMED booking, even long after its hold time', async () => {
+      const confirmed = await hold('alice');
+      await as('alice', () => service.confirm(confirmed.id));
+      clock.advanceSeconds(TTL_SECONDS * 2);
+
+      await as('alice', () => service.get(confirmed.id));
+
+      expect(repository.calls.expire).toBe(0);
+    });
+
+    it('does not try to expire a hold that is still in time', async () => {
+      const waiting = await hold('alice');
+      clock.advanceSeconds(TTL_SECONDS - 1);
+
+      await as('alice', () => service.get(waiting.id));
+
+      expect(repository.calls.expire).toBe(0);
+    });
+  });
+
+  describe('a lost race with expiry', () => {
+    it('shows the booking as another request left it, not as it was first read', async () => {
+      const booking = await hold('alice');
+      clock.advanceSeconds(TTL_SECONDS);
+      // Another request expires the same hold between our read and our expiry update.
+      repository.beforeExpire = () => void repository.realExpire(booking.id, clock.now());
+      repository.expireResult = 'null';
+
+      const read = await as('alice', () => service.get(booking.id));
+
+      expect(read.status).toBe('EXPIRED');
     });
   });
 });
