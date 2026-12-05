@@ -56,3 +56,14 @@ Check of the new wording against every `try`/`catch` in `src/` (`grep -rnE "\\b(
 | `all-exceptions.filter.ts` | the `catch(exception)` method of the one filter, not a `catch` block | yes |
 
 Please confirm the word "retry" and the `main.ts` exception.
+
+Later feedback on the same step:
+> Add a link in readme to defense.md.
+
+> Add a one-line db schema to the spec with the three tables, booking statuses, timestamptz, and the partial unique index. Also drop the environment line from design so the length stays the same, readme already covers it anyway.
+
+| # | What was wrong (against which spec item) | Fix | Commit |
+| - | ---------------------------------------- | --- | ------ |
+| 2 | README did not link `docs/lab-2/DEFENSE.md` | Link added to the Docs list | `4e38810` |
+| 3 | The spec had no statement of the data model | New Design bullet "Schema" (three tables, statuses, `timestamptz`, partial unique index); the "Environment" bullet removed; the "Safety net" and "Time" bullets shortened so as not to repeat it. The spec went from 863 to 868 words (`wc -w`), not exactly the same | `fd00f71` |
+
