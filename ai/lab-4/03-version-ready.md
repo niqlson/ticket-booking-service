@@ -18,3 +18,7 @@ None.
 - Note: Render polls `/ready`, so each poll writes a request log line and a `db query` line.
 
 ## My feedback (verbatim)
+
+| # | What was wrong (against which spec item) | Fix | Commit |
+| - | ---------------------------------------- | --- | ------ |
+| 1 | The spec and docs made `/ready` Render's health check; during a database outage Render would restart every instance in a loop (my feedback in [08-health-check-path.md](08-health-check-path.md)) | Spec: health-check path `/health`, new AC13; ADR 0011; docs and comments updated | `77ab392`, `f35ffd8`, `29b6d38` |
