@@ -107,3 +107,6 @@ Checked Render's docs for the free tier (deploys, health-checks, free, deploy-ho
   - AC10 is proved by polling `/version` during a deploy and logging every response.
 
 ## My feedback (verbatim)
+> Approve spec
+
+No changes to the spec.
