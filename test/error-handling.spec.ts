@@ -1,4 +1,10 @@
-import { BadRequestException, Controller, Get, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  ForbiddenException,
+  Get,
+  UseGuards,
+} from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AllExceptionsFilter } from '../src/common/errors/all-exceptions.filter.js';
@@ -13,6 +19,7 @@ import { ContextModule } from '../src/infra/context/context.module.js';
 import { UserRequiredGuard } from '../src/infra/context/user-required.guard.js';
 import { LoggingModule } from '../src/infra/logging/logging.module.js';
 import { createTestApp } from './helpers/create-app.js';
+import { LogCapture } from './helpers/log-capture.js';
 
 @Controller('probe')
 class ProbeController {
@@ -40,6 +47,10 @@ class ProbeController {
   badRequest(): never {
     throw new BadRequestException('bad input');
   }
+  @Get('forbidden')
+  forbidden(): never {
+    throw new ForbiddenException('not for you');
+  }
   @Get('boom')
   boom(): never {
     throw new Error('secret internal detail');
@@ -53,13 +64,22 @@ class ProbeController {
 
 describe('global exception filter and request context', () => {
   let app: NestFastifyApplication;
+  const logs = new LogCapture();
 
   beforeAll(async () => {
-    app = await createTestApp({
-      imports: [ContextModule, LoggingModule],
-      controllers: [ProbeController],
-      providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
-    });
+    app = await createTestApp(
+      {
+        imports: [ContextModule, LoggingModule],
+        controllers: [ProbeController],
+        providers: [{ provide: APP_FILTER, useClass: AllExceptionsFilter }],
+      },
+      (builder) => builder,
+      logs,
+    );
+  });
+
+  beforeEach(() => {
+    logs.clear();
   });
 
   afterAll(async () => {
@@ -90,7 +110,47 @@ describe('global exception filter and request context', () => {
 
     expect(res.statusCode).toBe(500);
     expect(res.body).not.toContain('secret internal detail');
-    expect(res.json<{ error: { code: string } }>().error.code).toBe('INTERNAL_ERROR');
+    expect(res.json<{ error: { code: string; message: string } }>().error).toEqual({
+      code: 'INTERNAL_ERROR',
+      message: 'Internal server error',
+    });
+  });
+
+  // Any other HTTP error keeps its own status and gets the generic HTTP_ERROR code.
+  it('maps an HTTP error that is not 400 or 404 to its status with the code HTTP_ERROR', async () => {
+    const res = await app.inject({ method: 'GET', url: '/probe/forbidden' });
+
+    expect(res.statusCode).toBe(403);
+    expect(res.json<{ error: { code: string; message: string } }>().error).toEqual({
+      code: 'HTTP_ERROR',
+      message: 'not for you',
+    });
+  });
+
+  // The log level is how an operator tells a server failure from a refused request.
+  it('logs a 500 as an error with its status, code and processId', async () => {
+    const res = await app.inject({ method: 'GET', url: '/probe/boom' });
+
+    const line = logs.lines().find((l) => l.msg === 'request failed');
+    expect(line).toMatchObject({
+      level: 50,
+      status: 500,
+      code: 'INTERNAL_ERROR',
+      processId: res.headers['x-request-id'],
+    });
+    expect(logs.lines().some((l) => l.msg === 'request refused')).toBe(false);
+  });
+
+  it.each([
+    ['seat-taken', 409, 'SEAT_TAKEN'],
+    ['forbidden', 403, 'HTTP_ERROR'],
+  ])('logs a refused request (%s) as a warning with the reason', async (path, status, code) => {
+    await app.inject({ method: 'GET', url: `/probe/${path}` });
+
+    const line = logs.lines().find((l) => l.msg === 'request refused');
+    expect(line).toMatchObject({ level: 40, status, code });
+    expect(typeof line?.reason).toBe('string');
+    expect(logs.lines().some((l) => l.msg === 'request failed')).toBe(false);
   });
 
   // AC2: a request without X-User-Id is refused with 401 USER_REQUIRED.

@@ -5,3 +5,6 @@ dist/
 .idea/
 .vscode/
 src/generated/
+coverage/
+reports/
+.stryker-tmp/
