@@ -60,7 +60,11 @@ Prompt 2 (intent paragraph, hand-written, answer 0 below):
   - Merged coverage (unit and integration) in `test:all` needs Jest `projects` or a coverage merge step; the spec leaves the mechanism open.
   - E2E does not count towards coverage, because the built process is not instrumented.
   - The existing in-process HTTP tests on fakes in `test/*.spec.ts` stay where they are; they are not one of the three named levels.
-  - The mutation `break` value is set only after the strengthening step (AC10), so the first run is report-only.
+  - The mutation `break` value is set only after the strengthening step (AC10), so the first run is report-only. I wrote "at least 85%" into AC10 from the question's example; see feedback below.
 
 ## My feedback (verbatim)
-_Pending review._
+> Look at ac10, the percentage there is just an example, don't make it hard minimum. Use the score that we really reach so it wont drop later.
+
+| # | What was wrong (against which spec item) | Fix | Commit |
+| - | ---------------------------------------- | --- | ------ |
+| 1 | AC10 turned the example "≥ 85%" from question 8 into a fixed minimum, which was not my requirement | AC10 now says the `break` value is the score the final run really reached, with no fixed minimum, and a lower score makes `npm run mutation` exit non-zero | `8d229dd` |
