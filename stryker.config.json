@@ -3,7 +3,8 @@
   "testRunner": "jest",
   "testRunnerNodeArgs": ["--experimental-vm-modules"],
   "jest": {
-    "configFile": "jest.config.js"
+    "configFile": "jest.config.js",
+    "enableFindRelatedTests": false
   },
   "mutate": [
     "src/bookings/bookings.service.ts",
