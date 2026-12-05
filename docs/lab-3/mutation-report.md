@@ -46,7 +46,7 @@ There is no mutant classed *acceptable*: none was left alone for being too contr
 
 ## 12 timeouts
 
-`bookings.service.ts` L66 and L114, `all-exceptions.filter.ts` L35, L49 and L59, `db-errors.ts` L37 and L92, `retry.ts` L13 and L22 (×4: `attempt--` and three emptied blocks). Stryker stops a mutant run that goes over its time limit and counts it as detected, so none of them is a survivor. Four in `retry.ts` are plainly a loop that never ends or a promise that never resolves; I did not look into why the other eight time out.
+`bookings.service.ts` L66 and L114, `all-exceptions.filter.ts` L35, L49 and L59, `db-errors.ts` L37 and L92, `retry.ts` L13 and L22 (×4: `attempt--` and three emptied blocks). Stryker stops a mutant run that goes over its time limit and counts it as detected, so none of them is a survivor. The five in `retry.ts` are plainly a loop that never ends or a promise that never resolves; I did not look into why the other eight time out.
 
 ## Not covered by mutation testing
 
