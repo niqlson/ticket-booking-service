@@ -96,6 +96,7 @@ The levels, each also runnable alone:
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): modules, interaction, data model, state updates, deployment
 - [docs/adr/](docs/adr): architecture decision records
 - [docs/standards/](docs/standards): spec and ADR formats, Definition of Done, checks (including CI, merge policy and staging setup), coding standards
+- [docs/lab-4/audit.md](docs/lab-4/audit.md): the throwaway PR that CI blocked, run by run, and the top-3 review fixes
 - [docs/lab-3/mutation-report.md](docs/lab-3/mutation-report.md): mutation scores and the classified survivors
 - [docs/lab-3/audit.md](docs/lab-3/audit.md): three bugs the green tests missed, and the tests that now catch them
 - [docs/lab-3/DEFENSE.md](docs/lab-3/DEFENSE.md): defense notes for Lab 3
