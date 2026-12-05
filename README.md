@@ -33,6 +33,18 @@ npm start
 | `PORT` | `3000` | HTTP port |
 | `HOLD_TTL_SECONDS` | `300` | How long a hold lasts |
 | `LOG_LEVEL` | `info` | pino level |
+| `GIT_SHA` | `unknown` | Commit reported by `GET /version`; the image bakes it in from the `GIT_SHA` build arg |
+| `DATA_MIGRATIONS_DIR` | `prisma/data-migrations` | Data migrations the container applies at start (`dist/start.js` only) |
+| `INDEXES_DIR` | `prisma/indexes` | Index files the container builds after it listens (`dist/start.js` only) |
+
+### In a container
+
+```bash
+docker build --build-arg GIT_SHA=$(git rev-parse HEAD) -t ticket-booking-service .
+docker run --rm --network host -e PORT=3000 -e DATABASE_URL=$DATABASE_URL ticket-booking-service
+```
+
+The container runs `dist/start.js`: schema migrations (`prisma migrate deploy`, `lock_timeout` 5s), then data migrations from `prisma/data-migrations/`, then the app; once it listens, indexes from `prisma/indexes/` are built with `CREATE INDEX CONCURRENTLY` in the background. It never seeds: run `npm run db:seed` against the database yourself. `npm start` runs `dist/main.js`, the app alone, on a database that is already migrated. Why: [ADR 0010](docs/adr/0010-migrations-at-container-start.md).
 
 Every request needs an `X-User-Id` header, except `GET /health`, `GET /ready` and `GET /version`:
 

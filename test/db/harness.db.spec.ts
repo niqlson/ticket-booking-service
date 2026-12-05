@@ -14,14 +14,19 @@ describe('test database harness', () => {
     await db.drop();
   });
 
-  it('applies the committed migrations: three tables and the active-seat index', async () => {
+  it('applies the committed migrations: four tables and the active-seat index', async () => {
     const tables = await db.prisma.$queryRaw<{ tablename: string }[]>`
       SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'
       ORDER BY tablename`;
     const indexes = await db.prisma.$queryRaw<{ indexdef: string }[]>`
       SELECT indexdef FROM pg_indexes WHERE indexname = 'bookings_active_seat_key'`;
 
-    expect(tables.map((t) => t.tablename)).toEqual(['bookings', 'events', 'seats']);
+    expect(tables.map((t) => t.tablename)).toEqual([
+      'bookings',
+      'data_migrations',
+      'events',
+      'seats',
+    ]);
     expect(indexes).toHaveLength(1);
     expect(indexes[0].indexdef).toMatch(/UNIQUE INDEX .* \(seat_id\) WHERE/);
   });

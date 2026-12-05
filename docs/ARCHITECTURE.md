@@ -99,7 +99,13 @@ erDiagram
     datetime createdAt
     datetime updatedAt
   }
+  DataMigration {
+    string name PK "file in prisma/data-migrations/"
+    datetime appliedAt
+  }
 ```
+
+`DataMigration` (`data_migrations`) stands apart: the start-up data step writes one row per applied file, and the app never reads it ([ADR 0010](adr/0010-migrations-at-container-start.md)).
 
 Invariant: per seat, at most one booking that is `CONFIRMED` or `HELD` with `expiresAt` in the future. The database enforces the part that does not depend on time: the partial unique index `bookings_active_seat_key` on `bookings(seat_id)` where `status IN ('HELD', 'CONFIRMED')`. A hold past `expiresAt` stays `HELD` until something sets it to `EXPIRED`, so the hold transaction does that for the seat before it inserts.
 

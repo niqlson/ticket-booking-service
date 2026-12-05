@@ -49,6 +49,7 @@ describe('time columns are timestamptz', () => {
       'bookings.created_at: timestamp with time zone',
       'bookings.expires_at: timestamp with time zone',
       'bookings.updated_at: timestamp with time zone',
+      'data_migrations.applied_at: timestamp with time zone',
       'events.starts_at: timestamp with time zone',
     ]);
   });

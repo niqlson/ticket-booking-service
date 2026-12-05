@@ -34,9 +34,12 @@ export interface TestDatabase {
 
 /**
  * A throwaway database: created with a random name, the committed migrations applied with
- * `prisma migrate deploy`, the fixture seeded. `drop()` removes it again.
+ * `prisma migrate deploy`, the fixture seeded. `drop()` removes it again. With `migrate: false`
+ * it stays empty (no tables, no seed).
  */
-export async function createTestDatabase(options: { seed?: boolean } = {}): Promise<TestDatabase> {
+export async function createTestDatabase(
+  options: { seed?: boolean; migrate?: boolean } = {},
+): Promise<TestDatabase> {
   const name = `tb_test_${randomBytes(6).toString('hex')}`;
   const admin = clientFor(ADMIN_URL);
   try {
@@ -63,6 +66,7 @@ export async function createTestDatabase(options: { seed?: boolean } = {}): Prom
     await admin.$disconnect();
   };
 
+  if (options.migrate === false) return { name, url: databaseUrl, prisma, drop };
   try {
     await run(process.execPath, [prismaCli, 'migrate', 'deploy'], {
       env: { ...process.env, DATABASE_URL: databaseUrl },
