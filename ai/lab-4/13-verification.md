@@ -27,3 +27,6 @@ None.
 - To confirm: `audit.md` section 3 says the Render service was set up with health-check path `/health`. That comes from the setup steps in `checks.md`, not from the dashboard, which the AI cannot see.
 
 ## My feedback (verbatim)
+> Yes, it's ／health
+
+Confirms the Render dashboard setting stated in `audit.md` section 3; no change needed.
