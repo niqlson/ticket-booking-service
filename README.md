@@ -4,13 +4,17 @@ HTTP API for booking event seats. A user opens an event, looks at the seat map, 
 
 There is no real login. A user is whatever ID comes in the `X-User-Id` header.
 
-## Status: Lab 3 (testing)
+## Status: Lab 4 (CI/CD and deployment)
 
-The application of Lab 2 is now tested at four levels: unit (`BookingsService`, covered completely), integration (real PostgreSQL), E2E (the built app as a separate process over HTTP) and mutation testing (StrykerJS). One command starts the database and runs the first three. Spec and acceptance criteria: [docs/lab-3/spec.md](docs/lab-3/spec.md); [Lab 2](docs/lab-2/spec.md) built the application: scenarios F1–F5 over HTTP on PostgreSQL, where two users never get the same seat (a row lock plus a partial unique index, [ADR 0004](docs/adr/0004-preventing-double-booking.md)) and every log line of a request carries its `processId`.
+Every PR to `main` runs CI (GitHub Actions): format, lint, types, dependency rules, build, unit, integration and E2E tests with coverage thresholds, a Docker image started on an empty database, and Conventional Commits on every commit. A ruleset blocks the merge until all of it is green. A merge to `main` deploys the commit to staging on Render automatically; `GET /version` there returns the deployed commit. Spec: [docs/lab-4/spec.md](docs/lab-4/spec.md); CI jobs, merge settings and staging setup: [docs/standards/checks.md](docs/standards/checks.md#ci).
+
+**Staging:** _(URL added once the Render service exists)_
+
+Earlier labs: [Lab 3](docs/lab-3/spec.md) tested the application at four levels (unit, integration, E2E, mutation). [Lab 2](docs/lab-2/spec.md) built it: scenarios F1–F5 over HTTP on PostgreSQL, where two users never get the same seat (a row lock plus a partial unique index, [ADR 0004](docs/adr/0004-preventing-double-booking.md)) and every log line of a request carries its `processId`.
 
 ## Stack
 
-TypeScript (strict) on Node 24, NestJS with the Fastify adapter, Prisma with PostgreSQL, pino, Jest, StrykerJS, ESLint, Prettier, dependency-cruiser. Why these: [ADR 0001](docs/adr/0001-nestjs-fastify.md) (NestJS on Fastify), [ADR 0002](docs/adr/0002-prisma.md) (Prisma), [ADR 0005](docs/adr/0005-postgresql.md) (PostgreSQL), [ADR 0006](docs/adr/0006-stryker-for-mutation-testing.md) (StrykerJS), [ADR 0007](docs/adr/0007-e2e-on-the-built-app.md) (E2E on the built app).
+TypeScript (strict) on Node 24, NestJS with the Fastify adapter, Prisma with PostgreSQL, pino, Jest, StrykerJS, ESLint, Prettier, dependency-cruiser, commitlint; Docker, GitHub Actions, Render. Why these: [ADR 0001](docs/adr/0001-nestjs-fastify.md) (NestJS on Fastify), [ADR 0002](docs/adr/0002-prisma.md) (Prisma), [ADR 0005](docs/adr/0005-postgresql.md) (PostgreSQL), [ADR 0006](docs/adr/0006-stryker-for-mutation-testing.md) (StrykerJS), [ADR 0007](docs/adr/0007-e2e-on-the-built-app.md) (E2E on the built app), [ADR 0008](docs/adr/0008-github-actions-and-commitlint.md) (GitHub Actions, commitlint), [ADR 0009](docs/adr/0009-render-and-neon-for-staging.md) (Render, Neon), [ADR 0010](docs/adr/0010-migrations-at-container-start.md) (migrations at container start).
 
 ## Run
 
@@ -84,18 +88,18 @@ The levels, each also runnable alone:
 | Integration | `npm run test:db` | real PostgreSQL, a throwaway database per file |
 | E2E | `npm run test:e2e` | the built app (`dist/main.js`) as a separate process, over HTTP |
 
-`test:all` needs Docker: it runs `npm run db:up` itself, stops at the first failing stage, and fails `test:coverage` under 90% branch coverage on `src/bookings/`, `retry.ts` and `db-errors.ts`. `test:db` includes 20 parallel holds on one seat giving exactly one success. `npm ci` also sets `core.hooksPath` to `.githooks`: pre-commit checks the staged content (format, lint, typecheck) and pre-push runs tests and the build. Details: [docs/standards/checks.md](docs/standards/checks.md).
+`test:all` needs Docker: it runs `npm run db:up` itself, stops at the first failing stage, and fails `test:coverage` under 90% branch coverage on `src/bookings/`, `retry.ts` and `db-errors.ts`. `test:db` includes 20 parallel holds on one seat giving exactly one success. `npm ci` also sets `core.hooksPath` to `.githooks`: pre-commit checks the staged content (format, lint, typecheck), commit-msg runs commitlint, and pre-push runs tests and the build. Details: [docs/standards/checks.md](docs/standards/checks.md).
 
 ## Docs
 
-- [docs/lab-3/spec.md](docs/lab-3/spec.md): what Lab 3 tests and its acceptance criteria; [docs/lab-2/spec.md](docs/lab-2/spec.md) built the application ([Lab 1](docs/lab-1/spec.md))
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): modules, interaction, data model, state updates
+- [docs/lab-4/spec.md](docs/lab-4/spec.md): CI/CD and deployment, and its acceptance criteria; [Lab 3](docs/lab-3/spec.md) tested the application, [Lab 2](docs/lab-2/spec.md) built it ([Lab 1](docs/lab-1/spec.md))
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): modules, interaction, data model, state updates, deployment
 - [docs/adr/](docs/adr): architecture decision records
-- [docs/standards/](docs/standards): spec and ADR formats, Definition of Done, checks, coding standards
+- [docs/standards/](docs/standards): spec and ADR formats, Definition of Done, checks (including CI, merge policy and staging setup), coding standards
 - [docs/lab-3/mutation-report.md](docs/lab-3/mutation-report.md): mutation scores and the classified survivors
 - [docs/lab-3/audit.md](docs/lab-3/audit.md): three bugs the green tests missed, and the tests that now catch them
 - [docs/lab-3/DEFENSE.md](docs/lab-3/DEFENSE.md): defense notes for Lab 3
 - [docs/lab-2/audit.md](docs/lab-2/audit.md): top-3 shortcuts, N+1, behavior on failures ([Lab 1 audit](docs/lab-1/audit.md))
 - [docs/lab-2/DEFENSE.md](docs/lab-2/DEFENSE.md): defense notes for Lab 2
 - [docs/lab-1/DEFENSE.md](docs/lab-1/DEFENSE.md): defense notes for Lab 1
-- [ai/lab-1/](ai/lab-1), [ai/lab-2/](ai/lab-2), [ai/lab-3/](ai/lab-3): prompts and feedback log of the work done with AI
+- [ai/lab-1/](ai/lab-1), [ai/lab-2/](ai/lab-2), [ai/lab-3/](ai/lab-3), [ai/lab-4/](ai/lab-4): prompts and feedback log of the work done with AI

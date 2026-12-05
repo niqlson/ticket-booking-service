@@ -4,7 +4,7 @@
 
 A modular monolith: one NestJS application (Fastify adapter) split into feature modules, each with the same three layers: **controller → service → repository**. PostgreSQL is accessed through Prisma, and only repositories talk to Prisma. There is no authentication: the user is the string in the `X-User-Id` request header.
 
-Lab 1 built `app`, `health` and `infra/prisma` ([lab-1/spec.md](lab-1/spec.md)). Lab 2 ([lab-2/spec.md](lab-2/spec.md)) builds `events` and `bookings` first on in-memory repositories over a static fixture (the prototype), then on PostgreSQL. The Prisma repositories are wired; the in-memory ones now live in `test/fakes/` and serve as test fakes.
+Lab 1 built `app`, `health` and `infra/prisma` ([lab-1/spec.md](lab-1/spec.md)). Lab 2 ([lab-2/spec.md](lab-2/spec.md)) builds `events` and `bookings` first on in-memory repositories over a static fixture (the prototype), then on PostgreSQL. The Prisma repositories are wired; the in-memory ones now live in `test/fakes/` and serve as test fakes. Lab 3 tested it at four levels. Lab 4 ([lab-4/spec.md](lab-4/spec.md)) adds `GET /ready` and `GET /version`, the Docker image with its start sequence, CI on every PR and CD to a Render staging ([Deployment](#deployment)).
 
 ## Modules
 
@@ -131,6 +131,44 @@ The user is always the `X-User-Id` value. A seat is **free** when it has no book
 | F4 cancel | the booking: owner, status | `HELD` or `CONFIRMED → CANCELLED`, `updatedAt` set; the seat becomes free |
 | F5 hold expires | `HELD` bookings with `expiresAt` in the past | the seat is free as soon as `expiresAt` passes (availability reads `expiresAt`); the row moves to `EXPIRED` later (mechanism decided in the booking lab) |
 
+## Deployment
+
+```mermaid
+flowchart LR
+  dev([Developer]) -->|PR| gh[GitHub]
+  gh -->|pull_request| ci["CI: check, db-tests,<br/>docker, commitlint"]
+  ci -->|"all green (ruleset)"| merge[Merge to main]
+  merge -->|push| ci2[CI again]
+  ci2 --> deploy[deploy job]
+  deploy -->|"push :sha"| ghcr[(GHCR)]
+  deploy -->|"deploy hook + imgURL"| render[Render]
+  render -->|pull| ghcr
+  render --> green["new container<br/>dist/start.js"]
+  green -->|"migrate, then /ready = 200"| switch{{traffic switch}}
+  blue["old container"] -.->|serves until the switch| users([Internet])
+  switch --> users
+  green --> neon[(Neon PostgreSQL)]
+  deploy -->|"poll /version = sha"| users
+```
+
+The runner never holds the staging `DATABASE_URL` and uses no SSH: it pushes an image and calls one URL. Render keeps routing traffic to the old container until the new one passes its health check on `/ready` ([ADR 0009](adr/0009-render-and-neon-for-staging.md)).
+
+Container start (`src/start.ts`, [ADR 0010](adr/0010-migrations-at-container-start.md)):
+
+```mermaid
+sequenceDiagram
+  participant S as start.ts
+  participant DB as PostgreSQL
+  participant R as Render health check
+  S->>DB: 1. prisma migrate deploy (lock_timeout 5s)
+  S->>DB: 2. data migrations, each once, in a transaction
+  S->>S: 3. app listens
+  R->>S: GET /ready
+  S->>DB: SELECT 1
+  S-->>R: 200, traffic moves here
+  S->>DB: 4. CREATE INDEX CONCURRENTLY (background, failure only logged)
+```
+
 ## Decisions
 
 - [ADR 0001: NestJS with the Fastify adapter](adr/0001-nestjs-fastify.md)
@@ -138,3 +176,8 @@ The user is always the `X-User-Id` value. A seat is **free** when it has no book
 - [ADR 0003: Passing the request context with AsyncLocalStorage](adr/0003-request-context-async-local-storage.md)
 - [ADR 0004: Preventing double booking with a row lock and a partial unique index](adr/0004-preventing-double-booking.md)
 - [ADR 0005: PostgreSQL as the database](adr/0005-postgresql.md)
+- [ADR 0006: StrykerJS for mutation testing](adr/0006-stryker-for-mutation-testing.md)
+- [ADR 0007: E2E tests on the built app as a separate process](adr/0007-e2e-on-the-built-app.md)
+- [ADR 0008: GitHub Actions for CI, commitlint for commit messages](adr/0008-github-actions-and-commitlint.md)
+- [ADR 0009: Render for staging, Neon for its database](adr/0009-render-and-neon-for-staging.md)
+- [ADR 0010: Migrations at container start, in separate schema, data and index steps](adr/0010-migrations-at-container-start.md)

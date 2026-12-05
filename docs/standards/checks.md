@@ -15,7 +15,7 @@ npm run check
 | `typecheck` | `tsc --noEmit`, strict | Types compile, including tests and config |
 | `depcruise` | dependency-cruiser, `.dependency-cruiser.cjs` | Layer and module rules, no cycles, no devDependencies in `src/` (rules: [ARCHITECTURE.md](../ARCHITECTURE.md#principles)) |
 | `prisma:validate` | Prisma | `prisma/schema.prisma` is valid |
-| `test` | Jest | Every test that needs no database or build: the unit tests, the smoke test, the prototype API tests, the logging tests, and `test/dependency-rules.spec.ts`: it runs the dependency-cruiser config on a throwaway project and requires every rule to fire on a file that breaks it |
+| `test` | Jest | Every test that needs no database or build: the unit tests, the smoke test, the prototype API tests, the logging tests, `/version` and `/ready` on a fake repository, the commitlint config, and `test/dependency-rules.spec.ts`: it runs the dependency-cruiser config on a throwaway project and requires every rule to fire on a file that breaks it |
 | `test:unit` | Jest, coverage | `test/unit/` alone, with 100% statements, branches, functions and lines on `src/bookings/bookings.service.ts` (the unit module). A type-aware compile is used here, see [Coverage](#coverage) |
 | `build` | `tsc -p tsconfig.build.json` | The production build compiles |
 
@@ -76,8 +76,46 @@ A failing hook blocks the commit or push. Do not bypass it with `--no-verify`.
 
 - The integration, E2E and mutation tests (`npm run test:db`, `test:e2e`, `mutation`), and the coverage thresholds of `test:coverage`: they need PostgreSQL or too much time, so neither `check` nor the hooks run them. `npm run test:all` runs the integration and E2E tests and the coverage thresholds; `mutation` is a separate command.
 - Markdown formatting and links.
-- No CI pipeline yet, so nothing runs on the server side; the hooks and `npm run check` are local.
 - The coverage thresholds apply only to the paths named in [Coverage](#coverage).
+
+## CI
+
+GitHub Actions, `.github/workflows/ci.yml` ([ADR 0008](../adr/0008-github-actions-and-commitlint.md)). It runs on every PR to `main` and on every push to `main`. The database it uses is a throwaway `postgres:17` service container on the runner; CI never reaches the staging database.
+
+| Job | Runs | Fails when |
+| --- | --- | --- |
+| `check` | `npm run check` | Any row of the table at the top fails |
+| `db-tests` | `npm run test:coverage`, `npm run test:e2e` | An integration or E2E test fails, or branch coverage is under its threshold |
+| `docker` | `docker build --build-arg GIT_SHA=<sha>`, then the image on an empty database | The image does not build, migrations do not run at start, `/version` does not serve the commit within 90 s, `/health` or `/ready` is not 200, or the container runs as root |
+| `commitlint` | `commitlint --from <base> --to <head>` (PRs only) | A commit of the PR breaks Conventional Commits or uses an unknown type or scope |
+| `deploy` | Push to `main` only, after `check`, `db-tests` and `docker`: push the image to GHCR, call the Render deploy hook, `scripts/wait-for-version.sh <staging> <sha>` | The hook does not answer 200/202, or staging does not serve the commit within 10 min |
+
+Stryker is not in CI (about 8 minutes); `npm run mutation` stays local.
+
+### Merge policy
+
+Set by the author in the GitHub UI, under Settings → Rules → Rulesets → New branch ruleset. The checks can be picked only after they have run once.
+
+- Name `main`, enforcement **Active**, bypass list **empty** (admins cannot bypass either).
+- Target: **Include default branch**.
+- **Restrict deletions**, **Block force pushes**.
+- **Require a pull request before merging**: 0 required approvals, allowed merge methods **Merge** only.
+- **Require status checks to pass**: **Require branches to be up to date before merging**; checks `check`, `db-tests`, `docker`, `commitlint` (source GitHub Actions).
+- Nothing else.
+
+Check it with `gh api repos/niqlson/ticket-booking-service/rules/branches/main`.
+
+### Staging
+
+Render free web service and Neon free PostgreSQL ([ADR 0009](../adr/0009-render-and-neon-for-staging.md)). One-time setup, by hand:
+
+1. **Neon:** create a project, then copy the **direct** (not pooled) connection string with `sslmode=require`. `prisma migrate deploy` needs a direct connection.
+2. **GHCR:** after the first `deploy` run has pushed `ghcr.io/niqlson/ticket-booking-service`, set the package's visibility to Public. Otherwise Render needs a registry credential.
+3. **Render:** New → Web Service → Existing image `ghcr.io/niqlson/ticket-booking-service:latest`, instance type Free. Environment `DATABASE_URL` = the Neon string. Settings → Health Check Path `/ready`. No disk.
+4. **GitHub:** secret `RENDER_DEPLOY_HOOK_URL` (Render → Settings → Deploy Hook) and variable `STAGING_URL` (`https://<service>.onrender.com`, no trailing slash).
+5. **Seed once,** from a developer machine: `DATABASE_URL=<neon> npm run db:seed`.
+
+Until steps 3 and 4 are done, `deploy` pushes the image and then fails with a message saying so. Re-run the job when the setup is done.
 
 ## Adding a check
 
