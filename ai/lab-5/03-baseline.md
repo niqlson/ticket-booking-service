@@ -30,4 +30,6 @@ Things to confirm at review:
 - `docs/lab-5/runs/` and `perf/out/` are in `.prettierignore`: raw tool output is committed as it came out.
 
 ## My feedback (verbatim)
-_Pending: confirmation of the bottleneck (AC5) before the fix and the extraction._
+> Yes, confirmed
+
+AC5 confirmed: the seat-map read path (the `byLabel` sort plus `findActiveBySeatIds`).
