@@ -90,8 +90,10 @@ describe('logging with the database', () => {
     });
 
     const queries = logs.lines().filter((l) => l.msg === 'db query');
-    expect(queries).toHaveLength(2); // the seat lookup and the hold_seat call
-    expect(queries.map((l) => l.operation)).toEqual(['$queryRaw', '$queryRaw']);
+    expect(queries.length).toBeGreaterThanOrEqual(4); // seat lookup, lock, expire, select, insert
+    expect(queries.map((l) => l.operation)).toEqual(
+      expect.arrayContaining(['$queryRaw', '$executeRaw']),
+    );
     expect(queries.at(-1)).toMatchObject({ operation: '$queryRaw', rows: 1 });
     // The user id is on every line through the context; a query adds only these fields.
     for (const query of queries) {

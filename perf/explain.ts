@@ -6,9 +6,7 @@ import { cleanLoadData, connect, rowCounts } from './lib/database.ts';
 // `npm run perf:explain` (docs/lab-5/spec.md, AC4): EXPLAIN (ANALYZE, BUFFERS) of every query the
 // F1-F5 scenarios run, on the perf database. The SQL is copied from the Prisma repositories
 // (src/events/prisma-events.repository.ts, src/bookings/prisma-bookings.repository.ts); a change
-// there must be copied here. The four hold statements are the body of the SQL function `hold_seat`
-// (prisma/migrations/20261207120000_hold_seat_function), run here one by one so each has its own plan.
-// Statements that write run inside a transaction that is rolled back.
+// there must be copied here. Statements that write run inside a transaction that is rolled back.
 //   EXPLAIN_LABEL=baseline npm run perf:explain
 
 const label = process.env.EXPLAIN_LABEL ?? 'local';
