@@ -1,0 +1,103 @@
+{
+  "label": "calibration/L2-r150",
+  "duration": "15s",
+  "runs": 1,
+  "warmups": 1,
+  "environment": {
+    "sha": "63aac03c7f66cb9de3bb1a37f0e998dacac5ddf7",
+    "dirty": true,
+    "node": "v24.16.0",
+    "os": "Linux 7.0.0-44-generic",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+    "cores": 12,
+    "memoryGb": 15,
+    "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1)",
+    "k6Image": "grafana/k6:2.4.0"
+  },
+  "counts": {
+    "events": 50,
+    "seats": 50000,
+    "bookings": {
+      "HELD": 338,
+      "CONFIRMED": 5000,
+      "CANCELLED": 80739,
+      "EXPIRED": 119733
+    }
+  },
+  "results": {
+    "L2": {
+      "rate": 150,
+      "latency": {
+        "all": {
+          "p50": {
+            "median": 1.9522475,
+            "min": 1.9522475,
+            "max": 1.9522475
+          },
+          "p95": {
+            "median": 2.7757747499999996,
+            "min": 2.7757747499999996,
+            "max": 2.7757747499999996
+          },
+          "p99": {
+            "median": 3.7784596399999923,
+            "min": 3.7784596399999923,
+            "max": 3.7784596399999923
+          }
+        },
+        "cancel": {
+          "p50": {
+            "median": 1.015608,
+            "min": 1.015608,
+            "max": 1.015608
+          },
+          "p95": {
+            "median": 1.3101618999999998,
+            "min": 1.3101618999999998,
+            "max": 1.3101618999999998
+          },
+          "p99": {
+            "median": 1.77350154,
+            "min": 1.77350154,
+            "max": 1.77350154
+          }
+        },
+        "hold": {
+          "p50": {
+            "median": 2.087735,
+            "min": 2.087735,
+            "max": 2.087735
+          },
+          "p95": {
+            "median": 2.873385,
+            "min": 2.873385,
+            "max": 2.873385
+          },
+          "p99": {
+            "median": 3.9636265,
+            "min": 3.9636265,
+            "max": 3.9636265
+          }
+        }
+      },
+      "requestsPerSecond": {
+        "median": 216.54796331281307,
+        "min": 216.54796331281307,
+        "max": 216.54796331281307
+      },
+      "failedRate": {
+        "median": 0,
+        "min": 0,
+        "max": 0
+      },
+      "droppedIterations": [
+        0
+      ],
+      "thresholdsCrossed": false,
+      "loadAvgBefore": [
+        1.71,
+        1.64
+      ]
+    }
+  }
+}
