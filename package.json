@@ -7,10 +7,13 @@
   "engines": {
     "node": ">=24"
   },
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "postinstall": "prisma generate",
     "prepare": "git config core.hooksPath .githooks || echo \"git not available: hooks not installed\"",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "npm run build --workspace booking-core && tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

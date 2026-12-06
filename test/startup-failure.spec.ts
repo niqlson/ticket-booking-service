@@ -32,6 +32,8 @@ describe('start-up with no database', () => {
   it('exits the process with a non-zero code and logs the failure', async () => {
     const out = join(process.cwd(), 'node_modules/.cache/startup-failure-build');
     const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
+    // booking-core is a package: the app resolves its build, so it is built first, as `npm run build` does.
+    await run(process.execPath, [tsc, '-p', 'packages/booking-core/tsconfig.json']);
     await run(process.execPath, [tsc, '-p', 'tsconfig.build.json', '--outDir', out]);
 
     const result = await run(process.execPath, [join(out, 'main.js')], {

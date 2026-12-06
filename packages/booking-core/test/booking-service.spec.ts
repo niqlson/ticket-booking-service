@@ -1,31 +1,27 @@
-import { Logger } from '@nestjs/common';
 import {
+  BookingService,
   HoldExpiredError,
   InvalidStateError,
   NotFoundError,
   NotOwnerError,
   SeatTakenError,
   UserRequiredError,
-} from '../../src/common/errors/domain.errors.js';
-import { BookingsService } from '../../src/bookings/bookings.service.js';
-import type { Booking } from '../../src/bookings/bookings.types.js';
-import { EventsService } from '../../src/events/events.service.js';
-import { FIXTURE_EVENTS, FIXTURE_SEATS } from '../../src/fixtures/events.fixture.js';
-import { RequestContext, runWithRequestStore } from '../../src/infra/context/request-context.js';
-import { InMemoryBookingsRepository } from '../fakes/in-memory-bookings.repository.js';
-import { InMemoryEventsRepository } from '../fakes/in-memory-events.repository.js';
-import { FakeClock } from '../helpers/fake-clock.js';
+  type Booking,
+} from '../src/index.js';
+import { FakeClock, FixtureSeatCatalog, TestUser } from './support/fakes.js';
+import { EVENT_IDS, SEATS } from './support/fixture.js';
+import { InMemoryBookingStore } from './support/in-memory-store.js';
 
-// Unit level: BookingsService alone, over in-memory repositories and a fake clock. No Nest
-// container, no HTTP, no database. Racing repositories are small subclasses of the fake.
+// Unit level: the booking rules alone, over in-memory ports and a fake clock. No Nest container,
+// no HTTP, no database. Racing stores are small subclasses of the in-memory one.
 
 const TTL_SECONDS = 300;
-const EVENT_ID = FIXTURE_EVENTS[0].id;
-const SEAT = FIXTURE_SEATS[0];
-const OTHER_SEAT = FIXTURE_SEATS[1];
+const EVENT_ID = EVENT_IDS[0];
+const SEAT = SEATS[0];
+const OTHER_SEAT = SEATS[1];
 
 /** A repository that can lose a race: the hook runs first, then the real method. */
-class RacingRepository extends InMemoryBookingsRepository {
+class RacingRepository extends InMemoryBookingStore {
   beforeConfirm?: () => void;
   beforeCancel?: () => void;
   beforeExpire?: () => void;
@@ -78,41 +74,37 @@ class RacingRepository extends InMemoryBookingsRepository {
   }
 }
 
-describe('BookingsService', () => {
+describe('BookingService', () => {
   let clock: FakeClock;
   let repository: RacingRepository;
-  let service: BookingsService;
+  let service: BookingService;
+  const user = new TestUser();
 
-  // The service logs through Nest's Logger; a test reads the entries back.
+  // The rules log through a port; a test reads the entries back.
   const logged: Record<string, unknown>[] = [];
-  const entry = (message: unknown): void => {
-    logged.push(message as Record<string, unknown>);
+  const logger = {
+    log: (entry: Record<string, unknown>): void => {
+      logged.push(entry);
+    },
   };
-
-  beforeAll(() => {
-    Logger.overrideLogger({ log: entry, warn: entry, error: entry });
-  });
-
-  afterAll(() => {
-    Logger.overrideLogger(false);
-  });
 
   beforeEach(() => {
     logged.length = 0;
     clock = new FakeClock();
     repository = new RacingRepository();
-    service = new BookingsService(
-      new EventsService(new InMemoryEventsRepository()),
-      repository,
-      new RequestContext(),
+    service = new BookingService({
+      catalog: new FixtureSeatCatalog(),
+      store: repository,
+      user,
       clock,
-      TTL_SECONDS * 1000,
-    );
+      logger,
+      holdTtlMs: TTL_SECONDS * 1000,
+    });
   });
 
   /** Runs `fn` as the request of `userId`, or of a request with no X-User-Id when it is undefined. */
   function as<T>(userId: string | undefined, fn: () => Promise<T>): Promise<T> {
-    return runWithRequestStore({ processId: 'unit-test', userId }, fn);
+    return user.runAs(userId, fn);
   }
 
   async function hold(userId: string, seatId = SEAT.id): Promise<Booking> {
@@ -123,7 +115,7 @@ describe('BookingsService', () => {
     it('lists every seat of the event as available when nothing is booked', async () => {
       const seats = await as('alice', () => service.seatMap(EVENT_ID));
 
-      const expected = FIXTURE_SEATS.filter((s) => s.eventId === EVENT_ID);
+      const expected = SEATS.filter((s) => s.eventId === EVENT_ID);
       expect(seats).toHaveLength(expected.length);
       expect(seats[0]).toEqual({ id: expected[0].id, label: expected[0].label, available: true });
       expect(seats.every((s) => s.available)).toBe(true);

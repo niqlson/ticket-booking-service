@@ -13,11 +13,14 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
 COPY prisma.config.ts ./
+# The workspace package: npm ci needs its package.json to build the lockfile's tree.
+COPY packages/booking-core/package.json ./packages/booking-core/package.json
 # Before npm ci: its postinstall runs `prisma generate`, which picks the import extension of the
 # generated client (.js, not .ts) from tsconfig.json.
 COPY tsconfig.json tsconfig.build.json ./
 # The prepare script needs git to install the hooks; there is none here, and it says so and goes on.
 RUN npm ci
+COPY packages/booking-core ./packages/booking-core
 COPY src ./src
 RUN npm run build && npm prune --omit=dev
 
@@ -29,6 +32,9 @@ WORKDIR /app
 COPY --from=build --chown=node:node /app/package.json ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
+# booking-core is linked into node_modules; only its package.json and build are needed to run.
+COPY --from=build --chown=node:node /app/packages/booking-core/package.json ./packages/booking-core/package.json
+COPY --from=build --chown=node:node /app/packages/booking-core/dist ./packages/booking-core/dist
 COPY --from=build --chown=node:node /app/prisma ./prisma
 COPY --from=build --chown=node:node /app/prisma.config.ts ./
 ARG GIT_SHA=unknown

@@ -8,9 +8,9 @@ import {
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { RequestContext } from '../../infra/context/request-context.js';
-import { DomainError, type DomainErrorCode } from './domain.errors.js';
+import { DomainError, type AppErrorCode } from './domain.errors.js';
 
-const STATUS: Record<DomainErrorCode, number> = {
+const STATUS: Record<AppErrorCode, number> = {
   USER_REQUIRED: 401,
   NOT_OWNER: 403,
   NOT_FOUND: 404,
@@ -26,8 +26,11 @@ interface ErrorBody {
   message: string;
 }
 
+const isDomainError = (exception: unknown): exception is DomainError<AppErrorCode> =>
+  exception instanceof DomainError;
+
 function describe(exception: unknown): ErrorBody {
-  if (exception instanceof DomainError) {
+  if (isDomainError(exception)) {
     return { status: STATUS[exception.code], code: exception.code, message: exception.message };
   }
   if (exception instanceof HttpException) {

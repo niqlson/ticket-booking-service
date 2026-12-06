@@ -7,7 +7,7 @@
     "enableFindRelatedTests": false
   },
   "mutate": [
-    "src/bookings/bookings.service.ts",
+    "packages/booking-core/src/booking-service.ts",
     "src/bookings/hold-booking.pipe.ts",
     "src/infra/prisma/retry.ts",
     "src/infra/prisma/db-errors.ts",
@@ -31,5 +31,5 @@
   "concurrency": 1,
   "maxTestRunnerReuse": 50,
   "checkers": ["typescript"],
-  "tsconfigFile": "tsconfig.build.json"
+  "tsconfigFile": "tsconfig.json"
 }
