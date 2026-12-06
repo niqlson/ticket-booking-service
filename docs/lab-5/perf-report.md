@@ -51,7 +51,7 @@ L1 has a knee between 150 and 200 requests per second; L2 and L3 take several ti
 
 No failed requests and no dropped iterations in any measured run. L1 repeats tightly (p99 spread 1 ms); L2 and L3 p99 spread is wider (6 to 10 ms, 8 to 16 ms): at the tail a few milliseconds is noise on a shared machine, and the report does not read more than that from it.
 
-The same `hold` request has p50 3.0 ms and p95 15.4 ms in L1 but p50 1.8 ms and p95 2.7 ms in L2, which does 4.7 times the request rate. In L1 the holds wait behind something else on the same process.
+The same `hold` request has p50 3.0 ms and p95 15.4 ms in L1 but p50 1.8 ms and p95 2.7 ms in L2, which does 4.7 times the request rate. The first reading of this was that L1 holds wait behind the seat-map CPU work. That was wrong; section 8 has the measured cause.
 
 ## 4. Baseline profile: CPU against waiting, memory
 
@@ -103,7 +103,7 @@ Every query uses an index and runs in under half a millisecond on 205,000 bookin
 - **Load:** L1 has the worst p99 of the three scenarios (22.3 ms against 11.9 ms for L3 and 6.9 ms for L2), 70% of its requests are seat maps, and the app saturates at about 160 requests per second in L1 against about 1,300 in the L3 mix (calibration).
 - **Profile:** `byLabel` is 53% of the busy time of L1, 4 ms of every seat map.
 - **Database:** the two queries of the seat map are 3,105 of 3,200 ms of database time in L1.
-- **Effect on the rest:** every other request in L1 waits behind that CPU work: `hold` p95 is 15.4 ms in L1 and 2.7 ms in L2.
+- **Effect on the rest:** the other L1 requests wait behind that CPU work too (after the fix `events` p99 falls from 10.4 to 1.5 ms and `confirm` from 6.8 to 2.2 ms). The `hold` p95 of 15.4 ms does **not** come from it: it stays at 12.7 ms after the fix (section 8).
 
 Which part of `bookings` this is, exactly:
 
@@ -111,7 +111,7 @@ Which part of `bookings` this is, exactly:
 | --- | --- | --- |
 | Sort of 1,000 seats with `localeCompare` | `PrismaEventsRepository.listSeats`, called by `BookingsService.seatMap` through `EventsService` | **The hot spot**, 53% of CPU. It lives in the `events` repository, but only the bookings seat map calls it for a whole event. |
 | `findActiveBySeatIds` with 1,000 ids in `ANY(...)` | `PrismaBookingsRepository` | 0.54 ms per call, 42% of database time; indexed, not slow |
-| The atomic hold (row lock, expire, insert) | `PrismaBookingsRepository.hold` | **Not a bottleneck** up to 990 req/s in L3: p99 17 ms, lock waits 0.03 ms per call |
+| The atomic hold (row lock, expire, insert) | `PrismaBookingsRepository.hold` | **Not a throughput bottleneck** up to 990 req/s in L3: p99 17 ms, lock waits 0.03 ms per call. Its p95 tail in L1 is the commit flush of PostgreSQL, not this code (section 8) |
 
 Open for the author (the spec makes the extraction wait for this): the data says the weak part of `bookings` is the seat-map read path, not the hold. The library of the next step takes the bookings rules with `hold` behind `BookingStore`, as agreed.
 
@@ -143,6 +143,40 @@ The seat map no longer has a hot function: the largest frames are the garbage co
 
 **The guard.** `perf/k6/load.js` thresholds fail `npm run load` (exit 1) when the seat map goes over p95 10 ms or p99 15 ms (the limits sit between the fixed 5.5 / 8.7 and the old 17 / 22), when another request's p99 passes two to three times its worst measured value, when more than 1% of requests fail, or when more than 50 iterations are dropped. Checked both ways with `RATE_L1=120 LOAD_RUNS=1`: with the fix exit 0 (p99 8.8 ms); with the old `localeCompare` the run crossed a threshold and exited 1 (p99 60.6 ms; its warm-up dropped 123 iterations). The thresholds are local only: a shared CI runner is too noisy for a latency limit.
 
+The `hold` row is the exception: p95 12.65 ms against 15.39, because the sort was not the cause of its tail. Section 8 finds the cause.
+
+## 8. Why the L1 `hold` p95 stays at 12 ms
+
+The `hold` request is 3.0 / 15.4 ms (p50 / p95) in L1 and 1.8 / 2.7 ms in L2, which does 4.7 times the request rate. Fixing the sort left it at 2.65 / 12.65, so the sort was not the cause (the first version of section 6 said it was; that was an inference, not a measurement). Everything below ran at L1 120 req/s on the seeded data; raw runs are in `runs/diag/`.
+
+**Ruled out:**
+
+| Suspect | Evidence |
+| --- | --- |
+| The seat map blocking the event loop | `d2-no-seat-map` (no seat map, same hold rate): hold p95 13.2 ms. `d3-holds-only`: 9.1 ms. Event-loop delay p99 under 2 ms in all three. |
+| Slow SQL | `pg_stat_statements`: the four hold statements run 0.01–0.16 ms each; the `hold_seat` call 0.13 ms on average, 2.3 ms at most. |
+| Pool or connection churn | 5 new database sessions in a 30 s run (`pg_stat_database.sessions`). |
+| Raw disk speed | Paced `fdatasync` of 8 KB on the same disk: p99 under 1 ms, over 5 ms in 0.1–0.4% of calls. |
+| Lock waits | Row-lock statement 0.03 ms per call in L3, which has far more contention. |
+
+**What the data shows.** The latency is bimodal. In the app log of one run, 90% of the 3,154 `POST /bookings` took 1–3 ms and 8% took 10–18 ms, most of them 11–12 ms. The slow ones spend those 11 ms in the single database call, while PostgreSQL itself reports 0.13 ms on average for it, and they are as common for a refused hold (409, 9%) as for a created one (8%). A refused hold also takes the row lock, which by PostgreSQL's design assigns a transaction id and writes a WAL record (not measured here). So the time is outside statement execution, and the commit of a transaction that wrote is what remains.
+
+**Experiment.** The same L1 run with `ALTER DATABASE ticket_booking_perf SET synchronous_commit = off`, interleaved with the default (3 runs of 30 s after a warm-up each; milliseconds, median [min–max]):
+
+| Round | `synchronous_commit` | hold p50 | hold p95 | hold p99 |
+| --- | --- | --- | --- | --- |
+| 1 | on (default) | 2.64 | 11.97 [8.61–12.87] | 13.83 |
+| 1 | off | 1.14 | **1.60** [1.57–2.04] | 2.70 |
+| 2 | on (default) | 1.82 | 46.32 [11.57–55.51] | 81.36 |
+| 2 | off | 1.26 | **2.10** [1.95–2.19] | 2.63 |
+
+Round 2 with the default has a disturbed machine (the seat map p95 is 66 ms in that block, against 6–12 ms elsewhere), so its numbers are only a sign that the tail can be worse. The effect of the setting is not in doubt: the tail goes away every time the commit does not wait for the WAL flush. **Cause: the synchronous commit of a write on a lightly loaded PostgreSQL waits about 11 ms for 8% of the holds.** It is not a defect of the application code. Not established: why the same flush costs 0.3 ms in a bare `fdatasync` loop and 11 ms inside PostgreSQL (the WAL writer and the Docker volume are the candidates). Under load (L2, L3) commits share flushes and the tail is gone.
+
+**What the code could do, and what was done.**
+
+- Done (`7e9e97d`): the six round trips of the hold became one, the SQL function `hold_seat`. A client-side transaction costs about 1 ms per round trip at low load: the same transaction measured with a bare `pg` client is 1.4 ms back to back and 4.7–5.5 ms with 20–80 ms between transactions, and the single call is 0.8 and 1.9–2.2 ms. In L1 the hold p50 goes from 2.65 to 1.62 ms (`runs/diag/after-hold-fn`, same code, tree not yet clean). The p95 stays at 11.5 ms, as the experiment predicts.
+- Not done, needs the author: `SET LOCAL synchronous_commit = off` inside `hold_seat` would take the p95 to about 2 ms. It trades durability: a crash can lose the holds acknowledged in the last 600 ms (three times `wal_writer_delay`); a lost hold is a seat that is free again, and `confirm` stays synchronous. That is a decision about what a hold promises, so it stays open.
+
 _Extraction (AC11) is added below when it lands._
 
 ## Commands
@@ -155,3 +189,5 @@ EXPLAIN_LABEL=baseline npm run perf:explain
 ```
 
 Without `LOAD_LABEL` the output goes to `docs/lab-5/runs/local/`, which is not committed. `LOAD_RUNS`, `LOAD_WARMUPS`, `LOAD_DURATION` and `LOAD_SCENARIOS` shorten a run.
+
+Diagnostics of section 8 (not part of the baseline): `LOAD_LABEL=diag/<name> LOAD_RUNS=3 LOAD_SCENARIOS=L1 RATE_L1=120 npm run load`, with `L1_MIX=0,15,10,5` (no seat map) or `0,0,10,5` (holds only) and `RATE_L1` lowered to keep 12 holds per second; the commit setting with `docker exec ticket-booking-service-postgres-1 psql -U postgres -c "ALTER DATABASE ticket_booking_perf SET synchronous_commit = off"` (and `RESET` after).
