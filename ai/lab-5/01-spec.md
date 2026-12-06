@@ -94,4 +94,6 @@ Prompt 2 (intent paragraph, hand-written, and answers to the questions below):
   - k6 runs from the `grafana/k6` Docker image, so `npm run load` needs Docker.
 
 ## My feedback (verbatim)
-_Pending your review of the spec._
+> Approve spec
+
+No changes to the spec.
