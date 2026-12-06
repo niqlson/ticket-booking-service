@@ -59,6 +59,7 @@ export async function runK6(options: K6Options): Promise<K6Run> {
     `BASE_URL=${options.baseUrl}`,
     `DURATION=${options.duration}`,
     ...(options.rate === undefined ? [] : [`RATE=${options.rate}`]),
+    ...(process.env.L1_MIX ? [`L1_MIX=${process.env.L1_MIX}`] : []),
   ].flatMap((pair) => ['-e', pair]);
   const args = [
     'run',

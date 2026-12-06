@@ -8,6 +8,9 @@ const SCENARIO = __ENV.SCENARIO || 'L1';
 const DURATION = __ENV.DURATION || '30s';
 const RATES = { L1: 150, L2: 60, L3: 80 };
 const RATE = Number(__ENV.RATE || RATES[SCENARIO]);
+// L1 mix as relative weights: seat map, event list, hold, hold-then-settle (default 70/15/10/5).
+const MIX = (__ENV.L1_MIX || '70,15,10,5').split(',').map(Number);
+const MIX_TOTAL = MIX.reduce((a, b) => a + b, 0);
 
 // Every user id starts with "load-": the runner deletes those bookings between runs.
 const USER_PREFIX = 'load-';
@@ -90,12 +93,13 @@ function holdAndSettle(seatId, confirm) {
 // L1: a browse-heavy mix. 70% seat map, 15% event list, 10% hold, 5% hold then confirm or cancel.
 export function l1(data) {
   const dice = Math.random();
-  if (dice < 0.7) {
+  const at = (i) => MIX.slice(0, i + 1).reduce((a, b) => a + b, 0) / MIX_TOTAL;
+  if (dice < at(0)) {
     const res = get(`/events/${pick(data.eventIds)}/seats`, 'seat_map', user());
     check(res, { 'seat map is 200': (r) => r.status === 200 });
-  } else if (dice < 0.85) {
+  } else if (dice < at(1)) {
     get('/events', 'events', user());
-  } else if (dice < 0.95) {
+  } else if (dice < at(2)) {
     const eventId = pick(Object.keys(data.seats));
     post('/bookings', 'hold', user(), { seatId: pick(data.seats[eventId]) });
   } else {

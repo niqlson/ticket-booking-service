@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { readVersion, startApp } from './lib/app-process.ts';
 import { summarizeProfile, type ProfileSummary } from './lib/cpuprofile.ts';
@@ -33,6 +33,8 @@ interface ScenarioProfile {
   load: Pick<K6Run, 'latency' | 'requestsPerSecond' | 'failedRate' | 'droppedIterations'>;
   process: ProcessUsage;
   cpu: ProfileSummary;
+  /** Event-loop delay over the window, ms: how long a ready callback waited for the loop. */
+  eventLoopDelay: { p50: number; p90: number; p99: number; max: number };
   database: StatementSummary;
   /** PostgreSQL execution time over wall time: average busy connections. */
   databaseBusy: number;
@@ -53,6 +55,7 @@ async function profile(scenario: string): Promise<ScenarioProfile> {
   const rate = process.env[`RATE_${scenario}`];
   const profileFile = `${scratch}/${scenario}.cpuprofile`;
   rmSync(profileFile, { force: true });
+  rmSync(`${profileFile}.loop.json`, { force: true });
   const app = await startApp({
     nodeArgs: ['--import=./perf/lib/profiler-preload.ts'],
     gitSha: environment.sha,
@@ -97,6 +100,9 @@ async function profile(scenario: string): Promise<ScenarioProfile> {
       load,
       process: process_,
       cpu: summarizeProfile(profileFile),
+      eventLoopDelay: JSON.parse(
+        readFileSync(`${profileFile}.loop.json`, 'utf8'),
+      ) as ScenarioProfile['eventLoopDelay'],
       database,
       databaseBusy: database.totalMs / 1000 / process_.wallSeconds,
     };
