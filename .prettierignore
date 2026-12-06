@@ -1,3 +1,6 @@
 package-lock.json
 *.md
 .claude/
+# Raw k6 and profiler output (Lab 5), committed as it came out
+docs/lab-5/runs/
+perf/out/

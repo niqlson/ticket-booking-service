@@ -1,0 +1,119 @@
+// k6 scenarios of Lab 5 (docs/lab-5/spec.md). One scenario per run, chosen by SCENARIO=L1|L2|L3.
+// `npm run load` starts the app and runs this file in the grafana/k6 image; do not call it by hand.
+import http from 'k6/http';
+import { check } from 'k6';
+
+const BASE_URL = __ENV.BASE_URL || 'http://127.0.0.1:3100';
+const SCENARIO = __ENV.SCENARIO || 'L1';
+const DURATION = __ENV.DURATION || '30s';
+const RATES = { L1: 150, L2: 60, L3: 80 };
+const RATE = Number(__ENV.RATE || RATES[SCENARIO]);
+
+// Every user id starts with "load-": the runner deletes those bookings between runs.
+const USER_PREFIX = 'load-';
+
+export const options = {
+  scenarios: {
+    [SCENARIO]: {
+      executor: 'constant-arrival-rate',
+      exec: SCENARIO.toLowerCase(),
+      rate: RATE,
+      timeUnit: '1s',
+      duration: DURATION,
+      preAllocatedVUs: 50,
+      maxVUs: 500,
+    },
+  },
+  // A threshold on a tagged sub-metric is what puts its percentiles into the summary. The limits
+  // are loose guards; the numbers that matter are in docs/lab-5/perf-report.md.
+  thresholds: {
+    http_req_failed: ['rate<0.01'],
+    dropped_iterations: ['count<1'],
+    'http_req_duration{name:seat_map}': ['p(99)<5000'],
+    'http_req_duration{name:events}': ['p(99)<5000'],
+    'http_req_duration{name:hold}': ['p(99)<5000'],
+    'http_req_duration{name:confirm}': ['p(99)<5000'],
+    'http_req_duration{name:cancel}': ['p(99)<5000'],
+  },
+  summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
+};
+
+const get = (path, name, userId) =>
+  http.get(`${BASE_URL}${path}`, {
+    headers: { 'x-user-id': userId },
+    tags: { name },
+    responseCallback: http.expectedStatuses(200),
+  });
+
+// A hold may lose to another user (409): that is a normal answer, not an error.
+const post = (path, name, userId, body) =>
+  http.post(`${BASE_URL}${path}`, body === undefined ? null : JSON.stringify(body), {
+    headers:
+      body === undefined
+        ? { 'x-user-id': userId }
+        : { 'x-user-id': userId, 'content-type': 'application/json' },
+    tags: { name },
+    responseCallback: http.expectedStatuses(200, 201, 409),
+  });
+
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const user = () => `${USER_PREFIX}u${__VU}`;
+
+// Runs once before the scenario: the events, and the free seats of the three first ones.
+export function setup() {
+  const events = get('/events', 'setup', `${USER_PREFIX}setup`).json();
+  if (!Array.isArray(events) || events.length < 3)
+    throw new Error('the perf database is not seeded');
+  const seats = {};
+  for (const event of events.slice(0, 3)) {
+    const map = get(`/events/${event.id}/seats`, 'setup', `${USER_PREFIX}setup`).json();
+    seats[event.id] = map.filter((s) => s.available).map((s) => s.id);
+  }
+  return { eventIds: events.map((e) => e.id), seats };
+}
+
+function holdAndSettle(seatId, confirm) {
+  const hold = post('/bookings', 'hold', user(), { seatId });
+  if (hold.status === 201) {
+    const id = hold.json().id;
+    post(
+      `/bookings/${id}/${confirm ? 'confirm' : 'cancel'}`,
+      confirm ? 'confirm' : 'cancel',
+      user(),
+    );
+  }
+}
+
+// L1: a browse-heavy mix. 70% seat map, 15% event list, 10% hold, 5% hold then confirm or cancel.
+export function l1(data) {
+  const dice = Math.random();
+  if (dice < 0.7) {
+    const res = get(`/events/${pick(data.eventIds)}/seats`, 'seat_map', user());
+    check(res, { 'seat map is 200': (r) => r.status === 200 });
+  } else if (dice < 0.85) {
+    get('/events', 'events', user());
+  } else if (dice < 0.95) {
+    const eventId = pick(Object.keys(data.seats));
+    post('/bookings', 'hold', user(), { seatId: pick(data.seats[eventId]) });
+  } else {
+    const eventId = pick(Object.keys(data.seats));
+    holdAndSettle(pick(data.seats[eventId]), Math.random() < 0.5);
+  }
+}
+
+// L2: a sale. Many users hold random seats of one big event; 60% give the seat back at once.
+export function l2(data) {
+  const seats = data.seats[Object.keys(data.seats)[0]];
+  const hold = post('/bookings', 'hold', user(), { seatId: pick(seats) });
+  if (hold.status === 201 && Math.random() < 0.6) {
+    post(`/bookings/${hold.json().id}/cancel`, 'cancel', user());
+  }
+}
+
+// L3: hot seats. 50 users fight over 10 seats and release the ones they win.
+export function l3(data) {
+  const hot = data.seats[Object.keys(data.seats)[1]].slice(0, 10);
+  const userId = `${USER_PREFIX}hot${Math.floor(Math.random() * 50)}`;
+  const hold = post('/bookings', 'hold', userId, { seatId: pick(hot) });
+  if (hold.status === 201) post(`/bookings/${hold.json().id}/cancel`, 'cancel', userId);
+}
