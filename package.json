@@ -27,6 +27,7 @@
     "mutation": "stryker run",
     "db:up": "docker compose up -d --wait",
     "perf:seed": "node perf/seed.ts",
+    "perf:explain": "node perf/explain.ts",
     "load": "npm run build && node perf/load.ts",
     "profile": "npm run build && node perf/profile.ts",
     "db:migrate": "prisma migrate deploy",
