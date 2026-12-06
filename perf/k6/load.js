@@ -24,16 +24,19 @@ export const options = {
       maxVUs: 500,
     },
   },
-  // A threshold on a tagged sub-metric is what puts its percentiles into the summary. The limits
-  // are loose guards; the numbers that matter are in docs/lab-5/perf-report.md.
+  // Guards, in ms, sized from docs/lab-5/perf-report.md: the seat map limits sit between the
+  // baseline (p95 17, p99 22-23) and the fixed code (p95 5.5, p99 8.7), so going back to the
+  // slow sort fails the run; the others are two to three times the worst measured p99. A threshold on a
+  // tagged sub-metric is also what puts its percentiles into the summary. `dropped_iterations`
+  // allows 0.3% of an L3 run: a few stalls on a shared machine, not a queue.
   thresholds: {
     http_req_failed: ['rate<0.01'],
-    dropped_iterations: ['count<1'],
-    'http_req_duration{name:seat_map}': ['p(99)<5000'],
-    'http_req_duration{name:events}': ['p(99)<5000'],
-    'http_req_duration{name:hold}': ['p(99)<5000'],
-    'http_req_duration{name:confirm}': ['p(99)<5000'],
-    'http_req_duration{name:cancel}': ['p(99)<5000'],
+    dropped_iterations: ['count<50'],
+    'http_req_duration{name:seat_map}': ['p(95)<10', 'p(99)<15'],
+    'http_req_duration{name:events}': ['p(99)<25'],
+    'http_req_duration{name:hold}': ['p(99)<60'],
+    'http_req_duration{name:confirm}': ['p(99)<25'],
+    'http_req_duration{name:cancel}': ['p(99)<25'],
   },
   summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
 };
