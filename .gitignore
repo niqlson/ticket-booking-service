@@ -8,3 +8,7 @@ src/generated/
 coverage/
 reports/
 .stryker-tmp/
+
+# Lab 5: local load-test output (committed runs live in docs/lab-5/runs/<label>/)
+perf/out/
+docs/lab-5/runs/local/
