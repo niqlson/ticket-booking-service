@@ -41,6 +41,7 @@ const CLEAN: Tree = {
     './alpha.service.js',
     '../beta/beta.module.js',
     '../infra/prisma/prisma.module.js',
+    'booking-core',
   ),
   'src/beta/beta.service.ts': imports('./beta.repository.js'),
   'src/beta/beta.repository.ts': imports(),
@@ -50,6 +51,9 @@ const CLEAN: Tree = {
   'src/generated/prisma/client.ts': imports(),
   'src/infra/prisma/prisma.service.ts': imports('../../generated/prisma/client.js'),
   'src/infra/prisma/prisma.module.ts': imports('./prisma.service.js'),
+  // The library: it imports only its own files, and the app reaches it as `booking-core`.
+  'packages/booking-core/src/index.ts': imports('./rules.js'),
+  'packages/booking-core/src/rules.ts': imports(),
 };
 
 // Each added file breaks the rule named in the comment.
@@ -78,6 +82,12 @@ const VIOLATIONS: Tree = {
   'src/gone/gone.service.ts': imports('./missing.js'),
   // not-to-dev-dep: `devpkg` is a devDependency of the fixture project
   'src/dev/dev.service.ts': imports('devpkg'),
+  // library-imports-nothing-outside: the app, a package and a Node module
+  'packages/booking-core/src/to-app.ts': imports('../../../src/common/errors.js'),
+  'packages/booking-core/src/to-package.ts': imports('devpkg'),
+  'packages/booking-core/src/to-node.ts': imports('node:fs'),
+  // library-only-by-package-name: a path into the library instead of its package name
+  'src/deep/deep.service.ts': imports('../../packages/booking-core/src/rules.js'),
 };
 
 const EXPECTED: [rule: string, from: string][] = [
@@ -92,6 +102,10 @@ const EXPECTED: [rule: string, from: string][] = [
   ['no-circular', 'src/loop/a.ts'],
   ['not-to-unresolvable', 'src/gone/gone.service.ts'],
   ['not-to-dev-dep', 'src/dev/dev.service.ts'],
+  ['library-imports-nothing-outside', 'packages/booking-core/src/to-app.ts'],
+  ['library-imports-nothing-outside', 'packages/booking-core/src/to-package.ts'],
+  ['library-imports-nothing-outside', 'packages/booking-core/src/to-node.ts'],
+  ['library-only-by-package-name', 'src/deep/deep.service.ts'],
 ];
 
 function writeTree(dir: string, tree: Tree): void {
@@ -108,7 +122,12 @@ async function cruise(tree: Tree): Promise<Violation[]> {
     writeTree(dir, tree);
     writeTree(dir, {
       'tsconfig.json': JSON.stringify({
-        compilerOptions: { module: 'nodenext', moduleResolution: 'nodenext', target: 'ES2024' },
+        compilerOptions: {
+          module: 'nodenext',
+          moduleResolution: 'nodenext',
+          target: 'ES2024',
+          paths: { 'booking-core': ['./packages/booking-core/src/index.ts'] },
+        },
       }),
       'package.json': JSON.stringify({
         name: 'fixture',
@@ -122,7 +141,15 @@ async function cruise(tree: Tree): Promise<Violation[]> {
       }),
       'node_modules/devpkg/index.js': 'module.exports = 1;',
     });
-    const args = [cli, 'src', '--config', configPath, '--output-type', 'json'];
+    const args = [
+      cli,
+      'src',
+      'packages/booking-core/src',
+      '--config',
+      configPath,
+      '--output-type',
+      'json',
+    ];
     const stdout = await run(process.execPath, args, {
       cwd: dir,
       maxBuffer: 16 * 1024 * 1024,
@@ -183,6 +210,11 @@ describe('dependency-cruiser rules', () => {
         rule: 'module-boundary',
         from: 'src/gamma/gamma.service.ts',
         to: 'src/beta/beta.repository.ts',
+      });
+      expect(violations).toContainEqual({
+        rule: 'library-only-by-package-name',
+        from: 'src/deep/deep.service.ts',
+        to: 'packages/booking-core/src/rules.ts',
       });
     },
     TIMEOUT,

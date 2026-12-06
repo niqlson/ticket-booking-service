@@ -2,6 +2,8 @@
  * Architecture rules from docs/lab-1/spec.md (Design):
  * layered architecture controller -> service -> repository, Prisma only in repositories,
  * and feature modules reach each other only through the other module's service or module file.
+ * Lab 5 adds two rules for packages/booking-core (docs/adr/0012): the library imports nothing
+ * outside itself, and the app reaches it only by its package name.
  */
 
 // Every folder directly under src/ is a feature module unless it is listed here. A new folder is
@@ -91,6 +93,25 @@ module.exports = {
         path: `^src/(?!${SHARED_FOLDERS}/)[^/]+/`,
         pathNot: ['^src/$1/', '^src/[^/]+/[^/]+\\.(service|module)\\.ts$'],
       },
+    },
+    {
+      name: 'library-imports-nothing-outside',
+      severity: 'error',
+      comment:
+        'packages/booking-core is the rules of the system and knows no implementation: it may ' +
+        'import only its own files. No src/, NestJS, Prisma, Node module or other package.',
+      from: { path: '^packages/booking-core/src/' },
+      to: { pathNot: '^packages/booking-core/src/' },
+    },
+    {
+      name: 'library-only-by-package-name',
+      severity: 'error',
+      comment:
+        'The app uses the library through its public contract: `import ... from "booking-core"`. ' +
+        'A relative path into packages/booking-core (or its src/ files) bypasses the package ' +
+        'exports and is forbidden.',
+      from: { path: '^src/' },
+      to: { path: '^packages/booking-core/', dependencyTypesNot: ['aliased'] },
     },
   ],
   options: {
