@@ -58,7 +58,12 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
 
   /** An interactive transaction, run again (up to `TRANSACTION_RETRIES` times) on 40001 or 40P01. */
   transaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
-    return withRetry(() => this.client.$transaction(fn), {
+    return this.retrying(() => this.client.$transaction(fn));
+  }
+
+  /** Any unit of database work, run again like a transaction when it fails with 40001 or 40P01. */
+  retrying<T>(fn: () => Promise<T>): Promise<T> {
+    return withRetry(fn, {
       retries: TRANSACTION_RETRIES,
       shouldRetry: isRetryable,
       onRetry: (error, attempt) =>

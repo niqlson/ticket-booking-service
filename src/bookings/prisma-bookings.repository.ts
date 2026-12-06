@@ -24,20 +24,25 @@ export class PrismaBookingsRepository extends BookingsRepository {
     super();
   }
 
-  hold(input: HoldInput): Promise<HoldOutcome> {
-    const { seatId, now } = input;
-    return this.prisma.transaction(async (tx): Promise<HoldOutcome> => {
-      await tx.$queryRaw`SELECT id FROM seats WHERE id = ${seatId}::uuid FOR UPDATE`;
-      await tx.$executeRaw`
-        UPDATE bookings SET status = 'EXPIRED', updated_at = ${now}
-        WHERE seat_id = ${seatId}::uuid AND status = 'HELD' AND expires_at <= ${now}`;
-      const [active] = await tx.$queryRaw<Booking[]>`
-        SELECT ${COLUMNS} FROM bookings
-        WHERE seat_id = ${seatId}::uuid
-          AND (status = 'CONFIRMED' OR (status = 'HELD' AND expires_at > ${now}))
-        LIMIT 1`;
-      if (active) return { kind: 'occupied', booking: active };
-      return { kind: 'created', booking: await this.insertHeld(input, tx) };
+  /**
+   * One call of the SQL function `hold_seat` (prisma/migrations/20261207120000_hold_seat_function):
+   * lock the seat row, expire its old HELD rows, return the active booking or insert a HELD one.
+   * It is one round trip; as a client-side transaction it was six, and at low load each one costs
+   * about a millisecond (docs/lab-5/perf-report.md, section 7).
+   */
+  hold({ seatId, userId, now, expiresAt }: HoldInput): Promise<HoldOutcome> {
+    return this.prisma.retrying(async (): Promise<HoldOutcome> => {
+      try {
+        const [row] = await this.prisma.$queryRaw<[Booking & { kind: HoldOutcome['kind'] }]>`
+          SELECT kind, id, seat_id AS "seatId", user_id AS "userId", status,
+            expires_at AS "expiresAt", created_at AS "createdAt", updated_at AS "updatedAt"
+          FROM hold_seat(${seatId}::uuid, ${userId}, ${now}, ${expiresAt})`;
+        const { kind, ...booking } = row;
+        return { kind, booking };
+      } catch (error) {
+        if (isUniqueViolation(error)) throw new SeatTakenError();
+        throw error;
+      }
     });
   }
 
