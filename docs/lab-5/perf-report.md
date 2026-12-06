@@ -172,10 +172,12 @@ The `hold` request is 3.0 / 15.4 ms (p50 / p95) in L1 and 1.8 / 2.7 ms in L2, wh
 
 Round 2 with the default has a disturbed machine (the seat map p95 is 66 ms in that block, against 6–12 ms elsewhere), so its numbers are only a sign that the tail can be worse. The effect of the setting is not in doubt: the tail goes away every time the commit does not wait for the WAL flush. **Cause: the synchronous commit of a write on a lightly loaded PostgreSQL waits about 11 ms for 8% of the holds.** It is not a defect of the application code. Not established: why the same flush costs 0.3 ms in a bare `fdatasync` loop and 11 ms inside PostgreSQL (the WAL writer and the Docker volume are the candidates). Under load (L2, L3) commits share flushes and the tail is gone.
 
-**What the code could do, and what was done.**
+**What the code could do, and what was done.** Nothing is changed in the code for this tail.
 
-- Done (`7e9e97d`): the six round trips of the hold became one, the SQL function `hold_seat`. A client-side transaction costs about 1 ms per round trip at low load: the same transaction measured with a bare `pg` client is 1.4 ms back to back and 4.7–5.5 ms with 20–80 ms between transactions, and the single call is 0.8 and 1.9–2.2 ms. In L1 the hold p50 goes from 2.65 to 1.62 ms (`runs/diag/after-hold-fn`, same code, tree not yet clean). The p95 stays at 11.5 ms, as the experiment predicts.
-- Not done, needs the author: `SET LOCAL synchronous_commit = off` inside `hold_seat` would take the p95 to about 2 ms. It trades durability: a crash can lose the holds acknowledged in the last 600 ms (three times `wal_writer_delay`); a lost hold is a seat that is free again, and `confirm` stays synchronous. That is a decision about what a hold promises, so it stays open.
+- Tried and reverted (`7e9e97d`, reverted in the next commit): the six round trips of the hold became one call of a SQL function. At low load a round trip costs about 1 ms (a bare `pg` client: 1.4 ms per transaction back to back, 4.7–5.5 ms with 20–80 ms between them; the single call 0.8 and 1.9–2.2 ms), and in L1 the hold p50 went from 2.65 to 1.62 ms (`runs/diag/after-hold-fn`). The p95 stayed at 11.5 ms, as the experiment above predicts. It was reverted because it does not fix the tail, was made without the author's approval, and moves the row lock out of the Prisma adapter into the database, against AC8 (the lock, the transaction and the SQL stay in the adapter behind `BookingStore`).
+- Rejected by the author: `synchronous_commit = off` for holds, which would take the p95 to about 2 ms at the price of durability.
+
+The L1 hold p95 of about 12 ms therefore stays in the numbers. It is a property of this machine's commit flush on a lightly loaded PostgreSQL, not of the application code; the guard for `hold` is p99 under 60 ms.
 
 _Extraction (AC11) is added below when it lands._
 
