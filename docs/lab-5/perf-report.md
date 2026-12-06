@@ -115,9 +115,35 @@ Which part of `bookings` this is, exactly:
 
 Open for the author (the spec makes the extraction wait for this): the data says the weak part of `bookings` is the seat-map read path, not the hold. The library of the next step takes the bookings rules with `hold` behind `BookingStore`, as agreed.
 
-## 7. Measurements after changes
+## 7. After the local fix (AC6)
 
-_Added as the changes land: after the local fix (AC6) and after the extraction (AC11)._
+**The fix** (`8a82fb7`): `byLabel` called `localeCompare(b, 'en', { numeric: true })` for every comparison, which builds a collator each time; one shared `Intl.Collator('en', { numeric: true })` gives the same order (the contract test `A9, A10, B1` and the 92 database tests pass). No index was added: section 5 shows none is justified, so there is no plan test either. Measured on `303f86e` (clean tree), same rates, same commands with `LOAD_LABEL=after-fix` and `PROFILE_LABEL=after-fix`. Milliseconds, median of 5 runs [min–max]:
+
+| | Baseline | After the fix |
+| --- | --- | --- |
+| L1 all, p50 | 7.91 [7.85–7.95] | **3.83** [3.82–3.86] |
+| L1 all, p95 | 16.52 [16.38–16.78] | **5.32** [4.99–5.55] |
+| L1 all, p99 | 22.25 [21.72–22.79] | **12.51** [10.75–12.62] |
+| L1 seat map, p50 / p95 / p99 | 8.14 / 17.37 / 22.91 | **4.03 / 5.45 / 8.54** |
+| L1 hold, p50 / p95 / p99 | 2.98 / 15.39 / 23.32 | 2.65 / 12.65 / 13.56 |
+| L1 events, p99 | 10.40 | 1.47 |
+| L2 all, p99 | 6.86 [5.83–9.68] | 5.55 [4.91–12.98] |
+| L3 all, p99 | 11.85 [7.62–15.75] | 13.84 [5.54–16.91] |
+
+L1 improves well outside the spread of both runs: p50 halves, p95 falls to a third, p99 falls by 44%. L2 and L3 do not touch the seat map; their differences are inside the spread (L3 p99 13.8 against 11.9 is noise: its own runs span 5.5 to 16.9 ms).
+
+| Profile (L1) | Baseline | After the fix |
+| --- | --- | --- |
+| App process CPU / wall | 23.1 s / 30.5 s (76% of a core) | 11.7 s / 30.5 s (38%) |
+| Event loop idle | 38% | 76% |
+| `byLabel` share of busy time | 53.3% | 4.5% |
+| Peak RSS | 402 MB | 371 MB |
+
+The seat map no longer has a hot function: the largest frames are the garbage collector (7.5%), `utf8Slice` (5.4%) and Fastify's serialization (4.6%). The app now has headroom in L1; the remaining cost per request is spread over Prisma, `pg` and Fastify like in L2 and L3. The database time of L1 is unchanged (2.9 s against 3.2 s): the same queries, 0.64 and 0.48 ms each.
+
+**The guard.** `perf/k6/load.js` thresholds fail `npm run load` (exit 1) when the seat map goes over p95 10 ms or p99 15 ms (the limits sit between the fixed 5.5 / 8.7 and the old 17 / 22), when another request's p99 passes two to three times its worst measured value, when more than 1% of requests fail, or when more than 50 iterations are dropped. Checked both ways with `RATE_L1=120 LOAD_RUNS=1`: with the fix exit 0 (p99 8.8 ms); with the old `localeCompare` the run crossed a threshold and exited 1 (p99 60.6 ms; its warm-up dropped 123 iterations). The thresholds are local only: a shared CI runner is too noisy for a latency limit.
+
+_Extraction (AC11) is added below when it lands._
 
 ## Commands
 
