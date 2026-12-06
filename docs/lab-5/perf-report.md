@@ -1,0 +1,131 @@
+# Lab 5 performance report
+
+Spec: [spec.md](spec.md). Raw output of every run: [runs/](runs/). Each number below can be repeated with the command in its section.
+
+## 1. Setup
+
+| | |
+| --- | --- |
+| Commit | `5154250fa877277da98c7eb20dc12ecaad3d08cf` (clean tree; `/version` of the measured app returns it) |
+| Machine | 11th Gen Intel Core i5-11400H, 12 threads, 15 GB, Linux 7.0.0-44, Node v24.16.0 |
+| Database | PostgreSQL 17.12 in Docker on the same machine, `pg_stat_statements` on |
+| Load generator | k6 2.4.0 (`grafana/k6:2.4.0`, host network), on the same machine |
+| Data | `npm run perf:seed`: 50 events, 50,000 seats, 205,000 bookings (5,000 `CONFIRMED`, 119,733 `EXPIRED`, 80,267 `CANCELLED`); bookings table with indexes 36 MB |
+| App | `node dist/main.js`, one process, default settings (`LOG_LEVEL=info`, so every request is logged) |
+
+The load generator, the app and PostgreSQL share 12 threads and the desktop was in use: absolute numbers belong to this machine. One app process, one warm-up run, then five measured runs of 30 s per scenario, and the bookings the load made are deleted between runs. The load average before each run was 1.6 to 4.5, which is the noise the min–max spreads below contain.
+
+## 2. Calibration (rates of the baseline)
+
+Arrival-rate ladder, one 15 s run after a warm-up per rate ([runs/calibration/](runs/calibration/)). p99 of all requests, ms:
+
+| L1 req/s (arrival rate) | 50 | 100 | 150 | 200 | 300 | 400 |
+| --- | --- | --- | --- | --- | --- | --- |
+| p99 | 18 | 21 | 38 | 3,710 | 4,941 | 9,700 |
+| dropped iterations | 0 | 0 | 0 | 196 | 1,603 | 3,472 |
+
+| L2 iterations/s | 60 | 150 | 300 | 600 | | L3 iterations/s | 80 | 200 | 400 | 800 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| p99 | 7.5 | 3.8 | 4.4 | 12.4 | | p99 | 4.4 | 3.6 | 5.4 | 98 (78 dropped) |
+
+L1 has a knee between 150 and 200 requests per second; L2 and L3 take several times more. Baseline rates: **L1 120, L2 500, L3 500** iterations per second, below the knee of each, so the percentiles describe a working system and not a queue.
+
+## 3. Baseline load
+
+`RATE_L1=120 RATE_L2=500 RATE_L3=500 LOAD_LABEL=baseline npm run load`. Milliseconds, median of 5 runs [min–max].
+
+| Scenario | Request | p50 | p95 | p99 |
+| --- | --- | --- | --- | --- |
+| **L1** 125.0 req/s | all | 7.91 [7.85–7.95] | 16.52 [16.38–16.78] | 22.25 [21.72–22.79] |
+| | seat map | 8.14 [8.13–8.21] | 17.37 [16.96–17.49] | 22.91 [21.80–22.98] |
+| | hold | 2.98 [2.86–3.02] | 15.39 [15.05–15.68] | 23.32 [21.76–24.86] |
+| | events | 0.80 [0.79–0.84] | 5.59 [5.34–7.52] | 10.40 [9.51–10.83] |
+| | confirm | 1.22 [1.16–1.29] | 1.90 [1.79–6.62] | 6.79 [3.64–7.60] |
+| | cancel | 1.23 [1.20–1.34] | 2.26 [1.99–6.74] | 6.39 [5.26–7.55] |
+| **L2** 594.2 req/s | all | 1.69 [1.69–1.70] | 2.61 [2.59–2.66] | 6.86 [5.83–9.68] |
+| | hold | 1.75 [1.75–1.76] | 2.68 [2.65–2.73] | 7.32 [5.96–10.35] |
+| | cancel | 1.07 [1.06–1.10] | 1.62 [1.62–1.78] | 5.57 [4.62–7.63] |
+| **L3** 989.0 req/s | all | 1.85 [1.84–1.88] | 3.69 [3.03–4.32] | 11.85 [7.62–15.75] |
+| | hold | 2.10 [2.07–2.15] | 4.76 [3.72–6.03] | 17.29 [10.98–23.63] |
+| | cancel | 1.06 [1.06–1.09] | 1.90 [1.62–2.29] | 6.98 [4.41–8.46] |
+
+No failed requests and no dropped iterations in any measured run. L1 repeats tightly (p99 spread 1 ms); L2 and L3 p99 spread is wider (6 to 10 ms, 8 to 16 ms): at the tail a few milliseconds is noise on a shared machine, and the report does not read more than that from it.
+
+The same `hold` request has p50 3.0 ms and p95 15.4 ms in L1 but p50 1.8 ms and p95 2.7 ms in L2, which does 4.7 times the request rate. In L1 the holds wait behind something else on the same process.
+
+## 4. Baseline profile: CPU against waiting, memory
+
+`PROFILE_LABEL=baseline npm run profile` (30 s per scenario after a 10 s warm-up; the V8 CPU profiler adds overhead, so latencies in this run are higher than in section 3 and are not the baseline).
+
+| | L1 | L2 | L3 |
+| --- | --- | --- | --- |
+| App process CPU time / wall time | 23.1 s / 30.5 s (76% of one core) | 20.4 s / 30.5 s (67%) | 26.3 s / 30.5 s (86%) |
+| Event loop idle (waiting) | 38% | 51% | 33% |
+| PostgreSQL execution time / wall | 3.2 s (0.11 connection busy) | 0.9 s (0.03) | 2.1 s (0.07) |
+| Peak RSS | 402 MB | 376 MB | 374 MB |
+
+The app waits for the database a small part of the time: PostgreSQL executes statements for 0.03 to 0.11 connections on average, and the process is the busy one. The app is **CPU-bound on one thread**, which is why L1 has a knee at 160 requests per second.
+
+**L1: where the CPU time goes** (share of busy time of the event loop; `.cpuprofile` self time):
+
+| Share | Function |
+| --- | --- |
+| **53.3%** (10.0 s of 30.5 s) | `byLabel`, `dist/events/prisma-events.repository.js:14` = `src/events/prisma-events.repository.ts`, the `localeCompare(..., { numeric: true })` sort of the seats |
+| 4.3% | garbage collector |
+| 3.7% | `(program)` |
+| 2.4% | `utf8Slice` (native) |
+| 2.0% | `writev` (native) |
+
+By area: `src/events` 53.8%, node internals 12.1%, `@prisma/client` 10.6%. `byLabel` ran 10.0 s for 2,486 seat maps (the number of `listSeats` calls): about **4.0 ms per seat map**, half of the 8.1 ms median.
+
+L2 and L3 have no hot function: `@prisma/client` 37–38%, node internals 29–30%, `pg` 6–7%, `pino` 4–5%, each frame under 9% (`writev` 8.2–8.6%, the log lines). Those are the costs of the request path, spread out.
+
+Top statements by total database time, L1: `SELECT ... FROM seats WHERE event_id` 1,773 ms (2,486 calls, 0.71 ms), `SELECT ... FROM bookings WHERE seat_id = ANY(...)` 1,332 ms (0.54 ms), the insert 41 ms. In L3 the row lock `SELECT ... FOR UPDATE` is 465 ms in total for 15,001 calls (0.031 ms): it waits, but little.
+
+## 5. Database analysis
+
+`EXPLAIN_LABEL=baseline npm run perf:explain` ([runs/baseline/explain.txt](runs/baseline/explain.txt)): `EXPLAIN (ANALYZE, BUFFERS)` of every query of F1–F5 on the seeded data, writes rolled back. Execution time, ms:
+
+| Query | Plan | Rows | ms |
+| --- | --- | --- | --- |
+| `events.list` | seq scan + sort | 50 | 0.017 |
+| `events.listSeats` | bitmap scan on `seats_event_id_label_key` | 1,000 | 0.427 |
+| `bookings.findActiveBySeatIds` (1,000 ids) | bitmap scan on `bookings_active_seat_key` (partial index) | 91 | 0.457 |
+| hold: lock seat, expire, active, insert | index scans, insert | 1 | 0.022 / 0.014 / 0.011 / 0.156 |
+| confirm, cancel, expire | primary key | 1 | 0.058 / 0.045 / 0.032 |
+
+Every query uses an index and runs in under half a millisecond on 205,000 bookings. The partial index serves the active-bookings read, so **no index is justified by these plans**. The database is not where the time goes.
+
+## 6. Bottleneck (AC5)
+
+**Result of the choice rule (worst p99, largest database-time share, CPU share):** the F1 seat map, `GET /events/:eventId/seats`, which `bookings` owns (`SeatMapController` → `BookingsService.seatMap`).
+
+- **Load:** L1 has the worst p99 of the three scenarios (22.3 ms against 11.9 ms for L3 and 6.9 ms for L2), 70% of its requests are seat maps, and the app saturates at about 160 requests per second in L1 against about 1,300 in the L3 mix (calibration).
+- **Profile:** `byLabel` is 53% of the busy time of L1, 4 ms of every seat map.
+- **Database:** the two queries of the seat map are 3,105 of 3,200 ms of database time in L1.
+- **Effect on the rest:** every other request in L1 waits behind that CPU work: `hold` p95 is 15.4 ms in L1 and 2.7 ms in L2.
+
+Which part of `bookings` this is, exactly:
+
+| Part | Where | Finding |
+| --- | --- | --- |
+| Sort of 1,000 seats with `localeCompare` | `PrismaEventsRepository.listSeats`, called by `BookingsService.seatMap` through `EventsService` | **The hot spot**, 53% of CPU. It lives in the `events` repository, but only the bookings seat map calls it for a whole event. |
+| `findActiveBySeatIds` with 1,000 ids in `ANY(...)` | `PrismaBookingsRepository` | 0.54 ms per call, 42% of database time; indexed, not slow |
+| The atomic hold (row lock, expire, insert) | `PrismaBookingsRepository.hold` | **Not a bottleneck** up to 990 req/s in L3: p99 17 ms, lock waits 0.03 ms per call |
+
+Open for the author (the spec makes the extraction wait for this): the data says the weak part of `bookings` is the seat-map read path, not the hold. The library of the next step takes the bookings rules with `hold` behind `BookingStore`, as agreed.
+
+## 7. Measurements after changes
+
+_Added as the changes land: after the local fix (AC6) and after the extraction (AC11)._
+
+## Commands
+
+```bash
+npm run db:up && npm run perf:seed        # database and data
+LOAD_LABEL=baseline RATE_L1=120 RATE_L2=500 RATE_L3=500 npm run load
+PROFILE_LABEL=baseline RATE_L1=120 RATE_L2=500 RATE_L3=500 npm run profile
+EXPLAIN_LABEL=baseline npm run perf:explain
+```
+
+Without `LOAD_LABEL` the output goes to `docs/lab-5/runs/local/`, which is not committed. `LOAD_RUNS`, `LOAD_WARMUPS`, `LOAD_DURATION` and `LOAD_SCENARIOS` shorten a run.
