@@ -23,7 +23,7 @@ Design choices made without a question (to confirm at review):
 - k6 is pinned to `grafana/k6:2.4.0` (`K6_IMAGE` overrides it) and runs with `--network=host`.
 - The app runs with its real default `LOG_LEVEL=info` (it logs every request), with output to a file, so the numbers include what production does.
 - Between runs the runner deletes the bookings of users named `load-*` and runs `VACUUM (ANALYZE) bookings`, so each run starts from the seeded data.
-- The profiler is V8's CPU profiler started and stopped by `SIGUSR2` from a preload (`perf/lib/profiler-preload.ts`), not `node --cpu-prof` on the whole process: this keeps the warm-up run out of the profile. It is the same profiler; the spec's wording says `--cpu-prof`.
+- The profiler is V8's CPU profiler started and stopped by an IPC message from a preload (`perf/lib/profiler-preload.ts`), not `node --cpu-prof` on the whole process: this keeps the warm-up run out of the profile. It is the same profiler; the spec's wording says `--cpu-prof`.
 
 ## My feedback (verbatim)
 _Pending._
