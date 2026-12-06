@@ -3,9 +3,13 @@ import { PrismaService } from '../infra/prisma/prisma.service.js';
 import { EventsRepository } from './events.repository.js';
 import type { Event, Seat } from './events.types.js';
 
-/** Labels like A1, A2, A10 sort by row, then by number. */
-const byLabel = (a: Seat, b: Seat): number =>
-  a.label.localeCompare(b.label, 'en', { numeric: true });
+/**
+ * Labels like A1, A2, A10 sort by row, then by number. One collator for every comparison:
+ * `localeCompare(b, 'en', options)` builds a new one each time, and with 1,000 seats that was half
+ * of the CPU time of the seat map (docs/lab-5/perf-report.md).
+ */
+const labelCollator = new Intl.Collator('en', { numeric: true });
+const byLabel = (a: Seat, b: Seat): number => labelCollator.compare(a.label, b.label);
 
 @Injectable()
 export class PrismaEventsRepository extends EventsRepository {
