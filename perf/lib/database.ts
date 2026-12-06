@@ -64,3 +64,51 @@ export async function rowCounts(pool: pg.Pool): Promise<RowCounts> {
     bookings: Object.fromEntries(bookings.rows.map((r) => [r.status, Number(r.n)])),
   };
 }
+
+export interface StatementStat {
+  query: string;
+  calls: number;
+  totalMs: number;
+  meanMs: number;
+  rows: number;
+}
+
+export interface StatementSummary {
+  /** Time PostgreSQL spent executing the statements of the window (lock waits included), ms. */
+  totalMs: number;
+  calls: number;
+  top: StatementStat[];
+}
+
+export async function resetStatements(pool: pg.Pool): Promise<void> {
+  await pool.query('SELECT pg_stat_statements_reset()');
+}
+
+/** What pg_stat_statements saw for the perf database since the last reset. */
+export async function statementSummary(pool: pg.Pool, topN = 8): Promise<StatementSummary> {
+  const result = await pool.query<{
+    query: string;
+    calls: string;
+    total_exec_time: number;
+    mean_exec_time: number;
+    rows: string;
+  }>(
+    `SELECT query, calls, total_exec_time, mean_exec_time, rows FROM pg_stat_statements
+     WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+       AND query NOT LIKE '%pg_stat_statements%' AND query NOT ILIKE 'vacuum%'
+       AND query NOT LIKE 'DELETE FROM bookings WHERE user_id LIKE%'
+     ORDER BY total_exec_time DESC`,
+  );
+  const all = result.rows.map((r) => ({
+    query: r.query.replace(/\s+/g, ' ').trim(),
+    calls: Number(r.calls),
+    totalMs: r.total_exec_time,
+    meanMs: r.mean_exec_time,
+    rows: Number(r.rows),
+  }));
+  return {
+    totalMs: all.reduce((sum, s) => sum + s.totalMs, 0),
+    calls: all.reduce((sum, s) => sum + s.calls, 0),
+    top: all.slice(0, topN),
+  };
+}
