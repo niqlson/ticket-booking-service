@@ -30,7 +30,10 @@ export interface BookingStore {
 
 /** Where the seats come from (the events side of the system). */
 export interface SeatCatalog {
-  /** The seats of an event, in display order; throws `NotFoundError` if the event is unknown. */
+  /**
+   * The seats of an event, in any order (the seat map puts them in row and number order); throws
+   * `NotFoundError` if the event is unknown.
+   */
   listSeats(eventId: string): Promise<Seat[]>;
 
   /** One seat; throws `NotFoundError` if it does not exist. */

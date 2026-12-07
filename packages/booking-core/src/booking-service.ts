@@ -6,7 +6,15 @@ import {
   SeatTakenError,
 } from './errors.js';
 import type { BookingLogger, BookingStore, Clock, SeatCatalog, UserContext } from './ports.js';
-import type { Booking, SeatAvailability } from './types.js';
+import type { Booking, Seat, SeatAvailability } from './types.js';
+
+/**
+ * Labels like A1, A2, A10 sort by row, then by number. One collator for every comparison:
+ * `localeCompare(b, 'en', options)` builds a new one each time, and with 1,000 seats that was half
+ * of the CPU time of the seat map (docs/lab-5/perf-report.md).
+ */
+const labelCollator = new Intl.Collator('en', { numeric: true });
+const byLabel = (a: Seat, b: Seat): number => labelCollator.compare(a.label, b.label);
 
 /** Everything the rules depend on, handed in from outside. */
 export interface BookingServiceDeps {
@@ -37,9 +45,9 @@ export class BookingService {
     this.holdTtlMs = deps.holdTtlMs;
   }
 
-  /** F1: the seats of an event and whether each is free. */
+  /** F1: the seats of an event in row and number order, and whether each is free. */
   async seatMap(eventId: string): Promise<SeatAvailability[]> {
-    const seats = await this.catalog.listSeats(eventId);
+    const seats = [...(await this.catalog.listSeats(eventId))].sort(byLabel);
     const active = await this.store.findActiveBySeatIds(
       seats.map((s) => s.id),
       this.clock.now(),

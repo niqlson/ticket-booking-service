@@ -68,6 +68,15 @@ export function describeBookingsApi(name: string, make: () => Promise<ApiHarness
         expect(seats[0]).toEqual({ id: SEAT.id, label: SEAT.label, available: true });
       });
 
+      it('lists the seats in row and number order', async () => {
+        const labels = (await seatMap()).map((s) => s.label);
+
+        expect(labels).toEqual(
+          FIXTURE_SEATS.filter((s) => s.eventId === EVENT.id).map((s) => s.label),
+        );
+        expect(labels.slice(8, 11)).toEqual(['A9', 'A10', 'B1']);
+      });
+
       it('marks a held seat as not available', async () => {
         await hold('alice');
 

@@ -121,6 +121,28 @@ describe('BookingService', () => {
       expect(seats.every((s) => s.available)).toBe(true);
     });
 
+    it('puts the seats in row and number order, whatever order the catalog returns them', async () => {
+      const reversed = new BookingService({
+        catalog: {
+          listSeats: async (eventId) =>
+            (await new FixtureSeatCatalog().listSeats(eventId)).reverse(),
+          requireSeat: (seatId) => new FixtureSeatCatalog().requireSeat(seatId),
+        },
+        store: repository,
+        user,
+        clock,
+        logger,
+        holdTtlMs: TTL_SECONDS * 1000,
+      });
+
+      const seats = await as('alice', () => reversed.seatMap(EVENT_ID));
+
+      expect(seats.map((s) => s.label)).toEqual(
+        SEATS.filter((s) => s.eventId === EVENT_ID).map((s) => s.label),
+      );
+      expect(seats.slice(8, 11).map((s) => s.label)).toEqual(['A9', 'A10', 'B1']);
+    });
+
     it('marks a held seat and a confirmed seat as taken, and only those', async () => {
       const held = await hold('alice', SEAT.id);
       const confirmed = await hold('bob', OTHER_SEAT.id);
