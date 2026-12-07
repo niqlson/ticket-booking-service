@@ -9,16 +9,16 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { BookingService } from 'booking-core';
 import type { FastifyReply } from 'fastify';
 import { UserRequiredGuard } from '../infra/context/user-required.guard.js';
-import { BookingsService } from './bookings.service.js';
 import type { Booking } from './bookings.types.js';
 import { HoldBookingPipe } from './hold-booking.pipe.js';
 
 @Controller('bookings')
 @UseGuards(UserRequiredGuard)
 export class BookingsController {
-  constructor(private readonly bookings: BookingsService) {}
+  constructor(private readonly bookings: BookingService) {}
 
   @Post()
   async hold(

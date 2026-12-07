@@ -1,29 +1,8 @@
-export type BookingStatus = 'HELD' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED';
-
-export interface Booking {
-  id: string;
-  seatId: string;
-  userId: string;
-  status: BookingStatus;
-  expiresAt: Date;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-/** One row of the seat map. */
-export interface SeatAvailability {
-  id: string;
-  label: string;
-  available: boolean;
-}
-
-export interface HoldInput {
-  seatId: string;
-  userId: string;
-  now: Date;
-  expiresAt: Date;
-}
-
-/** `created`: a new HELD booking. `occupied`: the seat already has this active booking. */
-export type HoldOutcome =
-  { kind: 'created'; booking: Booking } | { kind: 'occupied'; booking: Booking };
+// The booking types live in booking-core; the app and its tests import them from here.
+export type {
+  Booking,
+  BookingStatus,
+  HoldInput,
+  HoldOutcome,
+  SeatAvailability,
+} from 'booking-core';

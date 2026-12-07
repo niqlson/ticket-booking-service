@@ -24,13 +24,13 @@ export function describeEventsRepositoryContract(
       expect(await repo.findById(UNKNOWN)).toBeNull();
     });
 
-    it('lists the seats of an event in row and number order', async () => {
+    // The order of the seats is the seat map's job (booking-core), not the repository's.
+    it('lists the seats of an event', async () => {
       const seats = await repo.listSeats(FIXTURE_EVENTS[0].id);
 
-      expect(seats).toEqual(
-        FIXTURE_SEATS.filter((s) => s.eventId === FIXTURE_EVENTS[0].id).map((s) => ({ ...s })),
-      );
-      expect(seats.slice(8, 11).map((s) => s.label)).toEqual(['A9', 'A10', 'B1']);
+      const expected = FIXTURE_SEATS.filter((s) => s.eventId === FIXTURE_EVENTS[0].id);
+      expect(seats).toHaveLength(expected.length);
+      expect(seats).toEqual(expect.arrayContaining(expected.map((s) => ({ ...s }))));
       expect(await repo.listSeats(UNKNOWN)).toEqual([]);
     });
 

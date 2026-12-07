@@ -7,16 +7,19 @@
   "engines": {
     "node": ">=24"
   },
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "postinstall": "prisma generate",
     "prepare": "git config core.hooksPath .githooks || echo \"git not available: hooks not installed\"",
-    "build": "tsc -p tsconfig.build.json",
+    "build": "npm run build --workspace booking-core && tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "depcruise": "depcruise src --config .dependency-cruiser.cjs",
+    "depcruise": "depcruise src packages/booking-core/src --config .dependency-cruiser.cjs",
     "prisma:validate": "prisma validate",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:unit": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config jest.unit.config.js --coverage",
@@ -26,6 +29,10 @@
     "test:all": "npm run db:up && npm run test:unit && npm run test:coverage && npm run test:e2e",
     "mutation": "stryker run",
     "db:up": "docker compose up -d --wait",
+    "perf:seed": "node perf/seed.ts",
+    "perf:explain": "node perf/explain.ts",
+    "load": "npm run build && node perf/load.ts",
+    "profile": "npm run build && node perf/profile.ts",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "npm run build && prisma db seed",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run depcruise && npm run prisma:validate && npm test && npm run test:unit && npm run build"
