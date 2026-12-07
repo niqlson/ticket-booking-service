@@ -13,17 +13,17 @@ npm run check
 | `format:check` | Prettier | Code and config formatting (`npm run format` fixes it). Markdown, the lockfile and generated code are skipped |
 | `lint` | ESLint, typescript-eslint type-checked rules | No unused variables, no floating promises, no unsafe `any` |
 | `typecheck` | `tsc --noEmit`, strict | Types compile, including tests and config |
-| `depcruise` | dependency-cruiser, `.dependency-cruiser.cjs` | Layer and module rules, no cycles, no devDependencies in `src/` (rules: [ARCHITECTURE.md](../ARCHITECTURE.md#principles)) |
+| `depcruise` | dependency-cruiser, `.dependency-cruiser.cjs`, over `src` and `packages/booking-core/src` | Layer and module rules, no cycles, no devDependencies in `src/`, the library imports nothing outside itself and is used by its package name only (rules: [ARCHITECTURE.md](../ARCHITECTURE.md#principles)) |
 | `prisma:validate` | Prisma | `prisma/schema.prisma` is valid |
 | `test` | Jest | Every test that needs no database or build: the unit tests, the smoke test, the prototype API tests, the logging tests, `/version` and `/ready` on a fake repository, the commitlint config, and `test/dependency-rules.spec.ts`: it runs the dependency-cruiser config on a throwaway project and requires every rule to fire on a file that breaks it |
-| `test:unit` | Jest, coverage | `test/unit/` alone, with 100% statements, branches, functions and lines on `src/bookings/bookings.service.ts` (the unit module). A type-aware compile is used here, see [Coverage](#coverage) |
-| `build` | `tsc -p tsconfig.build.json` | The production build compiles |
+| `test:unit` | Jest, coverage | `test/unit/` and `packages/booking-core/test/` alone, with 100% statements, branches, functions and lines on `packages/booking-core/src/booking-service.ts` (the unit module). A type-aware compile is used here, see [Coverage](#coverage) |
+| `build` | `npm run build --workspace booking-core`, then `tsc -p tsconfig.build.json` | The library emits its `.d.ts` files and the production build compiles against it |
 
 ## Test levels
 
 | Level | Where | Command | Runs against |
 | --- | --- | --- | --- |
-| Unit | `test/unit/` | `npm run test:unit` (also in `check`) | `BookingsService` over in-memory fakes and a fake clock: no Nest container, HTTP or database |
+| Unit | `packages/booking-core/test/`, `test/unit/` | `npm run test:unit` (also in `check`) | `BookingService` of `booking-core` over in-memory fakes and a fake clock: no Nest container, HTTP or database |
 | Integration | `test/db/*.db.spec.ts` | `npm run test:db` | Real PostgreSQL, one throwaway database per file, the app inside the test process |
 | E2E | `test/e2e/*.e2e.spec.ts` | `npm run test:e2e` | Real PostgreSQL and the built app (`node dist/main.js`) as a separate process, HTTP only ([ADR 0007](../adr/0007-e2e-on-the-built-app.md)) |
 
@@ -58,7 +58,21 @@ npm run test:db
 npm run mutation
 ```
 
-StrykerJS with the Jest runner and the TypeScript checker ([ADR 0006](../adr/0006-stryker-for-mutation-testing.md)). It mutates `bookings.service.ts`, `hold-booking.pipe.ts`, `retry.ts`, `db-errors.ts` and `all-exceptions.filter.ts`, runs the tests that need no database, and takes about 8 minutes with one worker. Mutants the compiler rejects are not counted. It exits 1 when the score is under `thresholds.break` in `stryker.config.json`, which is the score the final run reached (100). The HTML report is written to `reports/mutation/mutation.html` and is not committed. The Prisma repositories are not mutated. Not part of `check` because of its time. Results and the classification of the survivors: [docs/lab-3/mutation-report.md](../lab-3/mutation-report.md).
+StrykerJS with the Jest runner and the TypeScript checker ([ADR 0006](../adr/0006-stryker-for-mutation-testing.md)). It mutates `packages/booking-core/src/booking-service.ts`, `hold-booking.pipe.ts`, `retry.ts`, `db-errors.ts` and `all-exceptions.filter.ts`, runs the tests that need no database, and takes about 8 minutes with one worker. Mutants the compiler rejects are not counted. It exits 1 when the score is under `thresholds.break` in `stryker.config.json`, which is the score the final run reached (100). The HTML report is written to `reports/mutation/mutation.html` and is not committed. The Prisma repositories are not mutated. Not part of `check` because of its time. Results and the classification of the survivors: [docs/lab-3/mutation-report.md](../lab-3/mutation-report.md).
+
+## Performance (Lab 5)
+
+Not part of `check`: they need Docker, a seeded database and minutes of quiet machine. Method and reasons: [ADR 0014](../adr/0014-k6-and-the-measurement-method.md); numbers: [docs/lab-5/perf-report.md](../lab-5/perf-report.md).
+
+```bash
+npm run db:up && npm run perf:seed   # database ticket_booking_perf: 50 events, 50,000 seats, 205,000 bookings
+npm run build
+npm run load                         # k6 (grafana/k6 image): L1 browse mix, L2 sale, L3 hot seats; exit 1 when a threshold is crossed
+npm run profile                      # the same scenarios with the V8 CPU profile, /proc CPU and RSS, event-loop delay, pg_stat_statements
+npm run perf:explain                 # EXPLAIN (ANALYZE, BUFFERS) of every F1-F5 query
+```
+
+`LOAD_LABEL`, `PROFILE_LABEL` and `EXPLAIN_LABEL` write the raw results to `docs/lab-5/runs/<label>/`; without them the output goes to `docs/lab-5/runs/local/` (not committed). `LOAD_RUNS`, `LOAD_WARMUPS`, `LOAD_DURATION`, `LOAD_SCENARIOS` and `RATE_L1`..`RATE_L3` shorten or retune a run.
 
 ## Git hooks
 

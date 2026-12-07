@@ -4,7 +4,7 @@
 
 A modular monolith: one NestJS application (Fastify adapter) split into feature modules, each with the same three layers: **controller → service → repository**. PostgreSQL is accessed through Prisma, and only repositories talk to Prisma. There is no authentication: the user is the string in the `X-User-Id` request header.
 
-Lab 1 built `app`, `health` and `infra/prisma` ([lab-1/spec.md](lab-1/spec.md)). Lab 2 ([lab-2/spec.md](lab-2/spec.md)) builds `events` and `bookings` first on in-memory repositories over a static fixture (the prototype), then on PostgreSQL. The Prisma repositories are wired; the in-memory ones now live in `test/fakes/` and serve as test fakes. Lab 3 tested it at four levels. Lab 4 ([lab-4/spec.md](lab-4/spec.md)) adds `GET /ready` and `GET /version`, the Docker image with its start sequence, CI on every PR and CD to a Render staging ([Deployment](#deployment)).
+Lab 1 built `app`, `health` and `infra/prisma` ([lab-1/spec.md](lab-1/spec.md)). Lab 2 ([lab-2/spec.md](lab-2/spec.md)) builds `events` and `bookings` first on in-memory repositories over a static fixture (the prototype), then on PostgreSQL. The Prisma repositories are wired; the in-memory ones now live in `test/fakes/` and serve as test fakes. Lab 3 tested it at four levels. Lab 4 ([lab-4/spec.md](lab-4/spec.md)) adds `GET /ready` and `GET /version`, the Docker image with its start sequence, CI on every PR and CD to a Render staging ([Deployment](#deployment)). Lab 5 ([lab-5/spec.md](lab-5/spec.md)) measures it locally ([lab-5/perf-report.md](lab-5/perf-report.md)) and moves the booking rules into the library `packages/booking-core` ([ADR 0012](adr/0012-booking-core-library-boundary.md)).
 
 ## Modules
 
@@ -13,8 +13,9 @@ Lab 1 built `app`, `health` and `infra/prisma` ([lab-1/spec.md](lab-1/spec.md)).
 | `app` (`main.ts`, `AppModule`) | Starts Nest on the Fastify adapter and wires the modules | all modules |
 | `health` | `GET /health` liveness answer with no database access; `GET /ready` (200 only while the database answers; for people and monitoring, not Render's health check); `GET /version` (the commit SHA baked into the image) | `infra/prisma` (for `/ready` only) |
 | `events` | Events and their seats (read side): `GET /events`; `PrismaEventsRepository` | `common`, `infra/context`, `infra/prisma` |
-| `bookings` | Seat map, hold, confirm, cancel, expiry; `POST /bookings`, `GET /bookings/:id`, `GET /events/:id/seats`; `PrismaBookingsRepository` (hold transaction, conditional updates) | `events` (through `EventsService`), `common`, `infra/context`, `infra/clock`, `infra/prisma` |
-| `common` | Domain errors and the one global exception filter; the UUID pattern | `infra/context` (the filter reads the process id) |
+| `bookings` | The HTTP side and the adapters of the booking rules: `POST /bookings`, `GET /bookings/:id`, `GET /events/:id/seats`; `PrismaBookingsRepository` (the `BookingStore`: hold transaction and row lock, conditional updates); `EventsSeatCatalog` (the `SeatCatalog`), `NestBookingLogger`; the `useFactory` that builds `BookingService` ([ADR 0013](adr/0013-booking-core-constructor-injection.md)) | `booking-core`, `events` (through `EventsService`), `common`, `infra/context`, `infra/clock`, `infra/prisma` |
+| `booking-core` (`packages/booking-core`, a workspace package) | The booking rules: `BookingService` (seat map, hold, confirm, cancel, expiry), types, business errors, and the ports `BookingStore`, `SeatCatalog`, `Clock`, `UserContext`, `BookingLogger`. Plain TypeScript with no dependency; its `exports` expose only the index | none |
+| `common` | The app's error codes (the business errors come from `booking-core`, plus `DbUnavailableError`) and the one global exception filter; the UUID pattern | `booking-core`, `infra/context` (the filter reads the process id) |
 | `infra/context` | Request context in `AsyncLocalStorage` (`processId`, `userId`), the Fastify `onRequest` hook that sets it, `UserRequiredGuard` (401 without `X-User-Id`) | `common` |
 | `infra/logging` | pino logger whose mixin adds `processId` and `userId` from the request context to every line; `AppLogger` makes Nest's own logs and `new Logger(...)` use it; hooks log each request and response | `infra/context` |
 | `infra/clock` | `Clock`, so tests can move time | none |
@@ -42,7 +43,7 @@ flowchart LR
     ec[EventsController] --> es[EventsService] --> er[EventsRepository]
   end
   subgraph bookings [bookings module]
-    bc[BookingsController] --> bs[BookingsService] --> br[BookingsRepository]
+    bc[BookingsController] --> bs["BookingService (booking-core)"] --> br["BookingStore: BookingsRepository"]
   end
 
   fastify --> ec
@@ -54,7 +55,7 @@ flowchart LR
   prisma --> db[(PostgreSQL)]
 ```
 
-`EventsRepository` and `BookingsRepository` are abstract classes used as Nest tokens; the Prisma implementations are bound in the module files. Unit tests bind the in-memory fakes from `test/fakes/` instead. A hold runs as one transaction that locks the seat row (`SELECT ... FOR UPDATE`), expires the seat's old `HELD` rows and inserts; confirm, cancel and expire are single conditional `UPDATE ... RETURNING` statements. A unique violation on the partial index (`23505`, reported by Prisma as `P2010`) becomes `SeatTakenError`. Repositories reach the database only through `PrismaService.$queryRaw`, `$executeRaw` and `transaction()`, so none of them logs, retries or classifies errors by itself. Services read the user and the process id from `RequestContext` instead of taking them as parameters. Every log line written while a request is handled carries its `processId` (the pino mixin reads the same context). Any error thrown below a controller reaches the one global exception filter. `HealthController` and `VersionController` answer without calling anything below them; `ReadinessController` pings the database through `HealthService` and `HealthRepository` (`SELECT 1`).
+The booking rules are `BookingService` of `booking-core`; it reaches storage, seats, time, the caller and logging only through its ports, which the `bookings` module binds to `BookingsRepository`, `EventsSeatCatalog`, `Clock`, `RequestContext` and `NestBookingLogger`. `EventsRepository` and `BookingsRepository` are abstract classes used as Nest tokens; the Prisma implementations are bound in the module files. Unit tests bind the in-memory fakes from `test/fakes/` instead. A hold runs as one transaction that locks the seat row (`SELECT ... FOR UPDATE`), expires the seat's old `HELD` rows and inserts; confirm, cancel and expire are single conditional `UPDATE ... RETURNING` statements. A unique violation on the partial index (`23505`, reported by Prisma as `P2010`) becomes `SeatTakenError`. Repositories reach the database only through `PrismaService.$queryRaw`, `$executeRaw` and `transaction()`, so none of them logs, retries or classifies errors by itself. Services read the user and the process id from `RequestContext` instead of taking them as parameters. Every log line written while a request is handled carries its `processId` (the pino mixin reads the same context). Any error thrown below a controller reaches the one global exception filter. `HealthController` and `VersionController` answer without calling anything below them; `ReadinessController` pings the database through `HealthService` and `HealthRepository` (`SELECT 1`).
 
 ## Principles
 
@@ -65,11 +66,13 @@ flowchart LR
 | A folder under `src/` uses another feature module only through its service or module file; every folder counts as a feature module except the shared ones (`common`, `infra`, `fixtures`, `generated`), which may not reach into a module either | dependency-cruiser: `module-boundary` |
 | No circular imports (so `bookings` → `events` stays one-way) | dependency-cruiser: `no-circular` |
 | `src/` never imports devDependencies | dependency-cruiser: `not-to-dev-dep` |
+| `booking-core` imports only its own files (no `src/`, NestJS, Prisma, Node module or package) | dependency-cruiser: `library-imports-nothing-outside` |
+| `src/` uses `booking-core` by its package name, never by a path into it | dependency-cruiser: `library-only-by-package-name` |
 | Strict types, no unsafe `any`, no floating promises | `tsc --noEmit` (strict) and ESLint type-checked rules |
 | `/health` and the build need no database | `npm run check` runs with no database; smoke test boots the app |
 | The Prisma schema stays valid | `prisma validate` in `npm run check` |
 
-All of these run in `npm run check` ([standards/checks.md](standards/checks.md)). Lab 2 proves that each dependency rule fires: `test/dependency-rules.spec.ts` runs the config on a throwaway project that has one violating file per rule, and fails if a rule has none.
+All of these run in `npm run check` ([standards/checks.md](standards/checks.md)). Lab 2 proves that each dependency rule fires: `test/dependency-rules.spec.ts` runs the config on a throwaway project that has one violating file per rule, and fails if a rule has none (Lab 5 adds the two library rules the same way).
 
 ## Data model
 
@@ -181,3 +184,6 @@ sequenceDiagram
 - [ADR 0009: Render for staging, Neon for its database](adr/0009-render-and-neon-for-staging.md)
 - [ADR 0010: Migrations at container start, in separate schema, data and index steps](adr/0010-migrations-at-container-start.md)
 - [ADR 0011: Render's health check on /health, not /ready](adr/0011-render-health-check-on-health.md)
+- [ADR 0012: The booking rules become the library booking-core, with the atomic hold behind BookingStore](adr/0012-booking-core-library-boundary.md)
+- [ADR 0013: booking-core gets its ports by constructor injection, wired in one useFactory](adr/0013-booking-core-constructor-injection.md)
+- [ADR 0014: k6 in Docker, local runs, and how the numbers are taken](adr/0014-k6-and-the-measurement-method.md)

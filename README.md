@@ -4,7 +4,11 @@ HTTP API for booking event seats. A user opens an event, looks at the seat map, 
 
 There is no real login. A user is whatever ID comes in the `X-User-Id` header.
 
-## Status: Lab 4 (CI/CD and deployment)
+## Status: Lab 5 (performance and a library)
+
+The load test, profile and query plans found the real bottlenecks locally ([docs/lab-5/perf-report.md](docs/lab-5/perf-report.md)); the booking rules are now the workspace library `packages/booking-core` with ports for storage, seats, time, the caller and logging, wired with constructor injection ([ADR 0012](docs/adr/0012-booking-core-library-boundary.md), [ADR 0013](docs/adr/0013-booking-core-constructor-injection.md)). Spec: [docs/lab-5/spec.md](docs/lab-5/spec.md).
+
+### Lab 4 (CI/CD and deployment)
 
 Every PR to `main` runs CI (GitHub Actions): format, lint, types, dependency rules, build, unit, integration and E2E tests with coverage thresholds, a Docker image started on an empty database, and Conventional Commits on every commit. A ruleset blocks the merge until all of it is green. A merge to `main` deploys the commit to staging on Render automatically; `GET /version` there returns the deployed commit. Spec: [docs/lab-4/spec.md](docs/lab-4/spec.md); CI jobs, merge settings and staging setup: [docs/standards/checks.md](docs/standards/checks.md#ci).
 
@@ -14,7 +18,7 @@ Earlier labs: [Lab 3](docs/lab-3/spec.md) tested the application at four levels 
 
 ## Stack
 
-TypeScript (strict) on Node 24, NestJS with the Fastify adapter, Prisma with PostgreSQL, pino, Jest, StrykerJS, ESLint, Prettier, dependency-cruiser, commitlint; Docker, GitHub Actions, Render. Why these: [ADR 0001](docs/adr/0001-nestjs-fastify.md) (NestJS on Fastify), [ADR 0002](docs/adr/0002-prisma.md) (Prisma), [ADR 0005](docs/adr/0005-postgresql.md) (PostgreSQL), [ADR 0006](docs/adr/0006-stryker-for-mutation-testing.md) (StrykerJS), [ADR 0007](docs/adr/0007-e2e-on-the-built-app.md) (E2E on the built app), [ADR 0008](docs/adr/0008-github-actions-and-commitlint.md) (GitHub Actions, commitlint), [ADR 0009](docs/adr/0009-render-and-neon-for-staging.md) (Render, Neon), [ADR 0010](docs/adr/0010-migrations-at-container-start.md) (migrations at container start), [ADR 0011](docs/adr/0011-render-health-check-on-health.md) (Render's health check on `/health`).
+TypeScript (strict) on Node 24, NestJS with the Fastify adapter, Prisma with PostgreSQL, pino, Jest, StrykerJS, ESLint, Prettier, dependency-cruiser, commitlint; Docker, GitHub Actions, Render. Why these: [ADR 0001](docs/adr/0001-nestjs-fastify.md) (NestJS on Fastify), [ADR 0002](docs/adr/0002-prisma.md) (Prisma), [ADR 0005](docs/adr/0005-postgresql.md) (PostgreSQL), [ADR 0006](docs/adr/0006-stryker-for-mutation-testing.md) (StrykerJS), [ADR 0007](docs/adr/0007-e2e-on-the-built-app.md) (E2E on the built app), [ADR 0008](docs/adr/0008-github-actions-and-commitlint.md) (GitHub Actions, commitlint), [ADR 0009](docs/adr/0009-render-and-neon-for-staging.md) (Render, Neon), [ADR 0010](docs/adr/0010-migrations-at-container-start.md) (migrations at container start), [ADR 0011](docs/adr/0011-render-health-check-on-health.md) (Render's health check on `/health`), [ADR 0014](docs/adr/0014-k6-and-the-measurement-method.md) (k6 and the measurement method).
 
 ## Run
 
@@ -80,11 +84,13 @@ npm run test:all    # starts the database, then unit, merged coverage (unit + in
 npm run mutation    # Stryker mutation tests, about 8 minutes, no database
 ```
 
+Performance (Lab 5; needs Docker and `npm run build` first): `npm run perf:seed`, then `npm run load` (k6, exits 1 over a threshold), `npm run profile` (CPU profile, CPU and RSS, database time), `npm run perf:explain` (query plans). Method: [ADR 0014](docs/adr/0014-k6-and-the-measurement-method.md); numbers: [docs/lab-5/perf-report.md](docs/lab-5/perf-report.md).
+
 The levels, each also runnable alone:
 
 | Level | Command | Runs against |
 | --- | --- | --- |
-| Unit | `npm run test:unit` | `BookingsService` over fakes; 100% coverage required |
+| Unit | `npm run test:unit` | `BookingService` of `booking-core` over fakes; 100% coverage required |
 | Integration | `npm run test:db` | real PostgreSQL, a throwaway database per file |
 | E2E | `npm run test:e2e` | the built app (`dist/main.js`) as a separate process, over HTTP |
 
@@ -92,6 +98,7 @@ The levels, each also runnable alone:
 
 ## Docs
 
+- [docs/lab-5/spec.md](docs/lab-5/spec.md): performance and the `booking-core` library, and its acceptance criteria; [docs/lab-5/perf-report.md](docs/lab-5/perf-report.md): baseline, profile, plans, fix, extraction; [docs/lab-5/audit.md](docs/lab-5/audit.md)
 - [docs/lab-4/spec.md](docs/lab-4/spec.md): CI/CD and deployment, and its acceptance criteria; [Lab 3](docs/lab-3/spec.md) tested the application, [Lab 2](docs/lab-2/spec.md) built it ([Lab 1](docs/lab-1/spec.md))
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): modules, interaction, data model, state updates, deployment
 - [docs/adr/](docs/adr): architecture decision records
@@ -103,4 +110,4 @@ The levels, each also runnable alone:
 - [docs/lab-2/audit.md](docs/lab-2/audit.md): top-3 shortcuts, N+1, behavior on failures ([Lab 1 audit](docs/lab-1/audit.md))
 - [docs/lab-2/DEFENSE.md](docs/lab-2/DEFENSE.md): defense notes for Lab 2
 - [docs/lab-1/DEFENSE.md](docs/lab-1/DEFENSE.md): defense notes for Lab 1
-- [ai/lab-1/](ai/lab-1), [ai/lab-2/](ai/lab-2), [ai/lab-3/](ai/lab-3), [ai/lab-4/](ai/lab-4): prompts and feedback log of the work done with AI
+- [ai/lab-1/](ai/lab-1), [ai/lab-2/](ai/lab-2), [ai/lab-3/](ai/lab-3), [ai/lab-4/](ai/lab-4), [ai/lab-5/](ai/lab-5): prompts and feedback log of the work done with AI
