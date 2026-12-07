@@ -1,0 +1,814 @@
+{
+  "label": "after-extraction",
+  "duration": "30s",
+  "environment": {
+    "sha": "722fcaba987dacaeecf643aa35d597f52e1f1874",
+    "dirty": true,
+    "node": "v24.16.0",
+    "os": "Linux 7.0.0-44-generic",
+    "cpu": "11th Gen Intel(R) Core(TM) i5-11400H @ 2.70GHz",
+    "cores": 12,
+    "memoryGb": 15,
+    "postgres": "PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1)",
+    "k6Image": "grafana/k6:2.4.0",
+    "power": "AC",
+    "governor": "powersave"
+  },
+  "results": {
+    "L1": {
+      "rate": 120,
+      "load": {
+        "latency": {
+          "confirm": {
+            "p50": 1.18312,
+            "p95": 5.436862,
+            "p99": 7.863638299999984,
+            "avg": 1.7421674835164838,
+            "max": 10.377287
+          },
+          "events": {
+            "p50": 0.639689,
+            "p95": 0.8051656999999999,
+            "p99": 1.1809750599999989,
+            "avg": 0.6608759426386231,
+            "max": 4.74178
+          },
+          "all": {
+            "p50": 3.767296,
+            "p95": 5.255361,
+            "p99": 8.918436,
+            "avg": 3.4208100396720407,
+            "max": 23.595606
+          },
+          "hold": {
+            "p50": 2.6733145,
+            "p95": 8.7799969,
+            "p99": 14.240191199999998,
+            "avg": 3.573732045620438,
+            "max": 23.595606
+          },
+          "seat_map": {
+            "p50": 3.877494,
+            "p95": 4.916847949999997,
+            "p99": 8.576987970000001,
+            "avg": 4.075039323320156,
+            "max": 11.112164
+          },
+          "cancel": {
+            "p50": 1.151927,
+            "p95": 3.6754184,
+            "p99": 9.102662239999985,
+            "avg": 1.7045673176470586,
+            "max": 12.758543
+          }
+        },
+        "requestsPerSecond": 125.90631682496912,
+        "failedRate": 0,
+        "droppedIterations": 0
+      },
+      "process": {
+        "wallSeconds": 30.474,
+        "cpuUserSeconds": 9.969999999999999,
+        "cpuSystemSeconds": 1.22,
+        "cpuPercentOfOneCore": 36.719826737546754,
+        "peakRssMb": 375.44921875,
+        "avgRssMb": 371.1805695564516,
+        "samples": 31
+      },
+      "cpu": {
+        "totalMs": 30474.084,
+        "idleShare": 0.7523731968448995,
+        "gcShare": 0.01804753179783845,
+        "areas": [
+          {
+            "area": "node internals",
+            "selfMs": 1857.049,
+            "share": 0.246090615144046
+          },
+          {
+            "area": "node_modules/@prisma/client",
+            "selfMs": 1680.4759999999935,
+            "share": 0.22269168588163493
+          },
+          {
+            "area": "other",
+            "selfMs": 652.6409999999995,
+            "share": 0.0864860459569054
+          },
+          {
+            "area": "native / program",
+            "selfMs": 621.053,
+            "share": 0.08230009806260105
+          },
+          {
+            "area": "node_modules/pg",
+            "selfMs": 596.9769999999999,
+            "share": 0.07910961808592402
+          },
+          {
+            "area": "garbage collector",
+            "selfMs": 549.9820000000002,
+            "share": 0.072881980334473
+          },
+          {
+            "area": "node_modules/fastify",
+            "selfMs": 445.6690000000001,
+            "share": 0.05905873154700381
+          },
+          {
+            "area": "node_modules/pg-protocol",
+            "selfMs": 407.357,
+            "share": 0.05398173915348123
+          },
+          {
+            "area": "node_modules/@prisma/adapter-pg",
+            "selfMs": 234.96300000000002,
+            "share": 0.031136598552914053
+          },
+          {
+            "area": "node_modules/pino",
+            "selfMs": 110.22900000000001,
+            "share": 0.014607219527709313
+          }
+        ],
+        "top": [
+          {
+            "name": "(program)",
+            "where": "(native)",
+            "selfMs": 621.053,
+            "share": 0.08230009806260105
+          },
+          {
+            "name": "(garbage collector)",
+            "where": "(native)",
+            "selfMs": 549.9820000000002,
+            "share": 0.072881980334473
+          },
+          {
+            "name": "utf8Slice",
+            "where": "(native)",
+            "selfMs": 431.29799999999966,
+            "share": 0.05715432933131903
+          },
+          {
+            "name": "preSerializationHookEnd",
+            "where": "node_modules/fastify/lib/reply.js:538",
+            "selfMs": 378.02900000000034,
+            "share": 0.05009527974344708
+          },
+          {
+            "name": "byLabel",
+            "where": "dist/booking-service.js:8",
+            "selfMs": 338.7939999999998,
+            "share": 0.04489597413267603
+          },
+          {
+            "name": "writev",
+            "where": "(native)",
+            "selfMs": 285.68600000000015,
+            "share": 0.03785825978638257
+          },
+          {
+            "name": "toString",
+            "where": "node:buffer:908",
+            "selfMs": 271.89699999999993,
+            "share": 0.036030982481248836
+          },
+          {
+            "name": "escapeElement",
+            "where": "node_modules/pg/lib/utils.js:14",
+            "selfMs": 200.19899999999998,
+            "share": 0.026529776576290052
+          },
+          {
+            "name": "st",
+            "where": "node_modules/@prisma/client/runtime/client.js:65",
+            "selfMs": 193.39299999999994,
+            "share": 0.025627865680739968
+          },
+          {
+            "name": "parseDataRowMessage",
+            "where": "node_modules/pg-protocol/dist/parser.js:228",
+            "selfMs": 186.5450000000002,
+            "share": 0.02472038906999552
+          },
+          {
+            "name": "(anonymous)",
+            "where": "dist/booking-service.js:30",
+            "selfMs": 183.51500000000004,
+            "share": 0.024318862473827894
+          },
+          {
+            "name": "Tn",
+            "where": "node_modules/@prisma/client/runtime/client.js:65",
+            "selfMs": 173.63799999999998,
+            "share": 0.023009991783944233
+          },
+          {
+            "name": "(anonymous)",
+            "where": "node_modules/@prisma/client/runtime/client.js:11",
+            "selfMs": 171.126,
+            "share": 0.022677109008507595
+          },
+          {
+            "name": "normalize_timestamptz",
+            "where": "node_modules/@prisma/adapter-pg/dist/index.mjs:274",
+            "selfMs": 157.32500000000005,
+            "share": 0.02084824149903263
+          },
+          {
+            "name": "(anonymous)",
+            "where": "(native)",
+            "selfMs": 129.93900000000002,
+            "share": 0.017219130158225335
+          }
+        ]
+      },
+      "eventLoopDelay": {
+        "p50": 1.059839,
+        "p90": 1.364991,
+        "p99": 1.938431,
+        "max": 5.734399
+      },
+      "database": {
+        "totalMs": 2870.5217349999994,
+        "calls": 12779,
+        "top": [
+          {
+            "query": "SELECT id, event_id AS \"eventId\", label FROM seats WHERE event_id = $1::uuid",
+            "calls": 2533,
+            "totalMs": 1616.6188719999982,
+            "meanMs": 0.6382230051322522,
+            "rows": 2533000
+          },
+          {
+            "query": "SELECT id, seat_id AS \"seatId\", user_id AS \"userId\", status, expires_at AS \"expiresAt\", created_at AS \"createdAt\", updated_at AS \"updatedAt\" FROM bookings WHERE seat_id = ANY($1::uuid[]) AND (status = $3 OR (status = $4 AND expires_at > $2))",
+            "calls": 2533,
+            "totalMs": 1164.1123480000003,
+            "meanMs": 0.4595785029609162,
+            "rows": 264533
+          },
+          {
+            "query": "INSERT INTO bookings (id, seat_id, user_id, status, expires_at, created_at, updated_at) VALUES (gen_random_uuid(), $1::uuid, $2, $6, $3, $4, $5) RETURNING id, seat_id AS \"seatId\", user_id AS \"userId\", status, expires_at AS \"expiresAt\", created_at AS \"createdAt\", updated_at AS \"updatedAt\"",
+            "calls": 508,
+            "totalMs": 31.367355999999976,
+            "meanMs": 0.06174676377952763,
+            "rows": 508
+          },
+          {
+            "query": "SELECT id, name, starts_at AS \"startsAt\" FROM events WHERE id = $1::uuid",
+            "calls": 2533,
+            "totalMs": 18.174276000000003,
+            "meanMs": 0.007175000394788774,
+            "rows": 2533
+          },
+          {
+            "query": "SELECT id, name, starts_at AS \"startsAt\" FROM events ORDER BY starts_at, name",
+            "calls": 524,
+            "totalMs": 12.19814600000001,
+            "meanMs": 0.02327890458015269,
+            "rows": 26200
+          },
+          {
+            "query": "SELECT id FROM seats WHERE id = $1::uuid FOR UPDATE",
+            "calls": 548,
+            "totalMs": 7.388993000000005,
+            "meanMs": 0.013483563868613135,
+            "rows": 548
+          },
+          {
+            "query": "SELECT id, event_id AS \"eventId\", label FROM seats WHERE id = $1::uuid",
+            "calls": 548,
+            "totalMs": 5.658509999999997,
+            "meanMs": 0.010325748175182484,
+            "rows": 548
+          },
+          {
+            "query": "SELECT 1 FROM ONLY \"public\".\"seats\" x WHERE \"id\" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x",
+            "calls": 508,
+            "totalMs": 2.8193489999999986,
+            "meanMs": 0.0055498996062992145,
+            "rows": 508
+          }
+        ]
+      },
+      "databaseBusy": 0.0941957647502789
+    },
+    "L2": {
+      "rate": 500,
+      "load": {
+        "latency": {
+          "hold": {
+            "p50": 1.605737,
+            "p95": 2.219773,
+            "p99": 4.679753,
+            "avg": 1.7281279534697687,
+            "max": 12.546773
+          },
+          "all": {
+            "p50": 1.5337775,
+            "p95": 2.16110775,
+            "p99": 4.483635950000001,
+            "avg": 1.6205417290599224,
+            "max": 12.546773
+          },
+          "cancel": {
+            "p50": 1.001448,
+            "p95": 1.316138,
+            "p99": 2.240622,
+            "avg": 1.0677697648254825,
+            "max": 6.117401
+          }
+        },
+        "requestsPerSecond": 597.8576879232768,
+        "failedRate": 0,
+        "droppedIterations": 0
+      },
+      "process": {
+        "wallSeconds": 30.46,
+        "cpuUserSeconds": 14.940000000000001,
+        "cpuSystemSeconds": 3.0100000000000007,
+        "cpuPercentOfOneCore": 58.929743926460944,
+        "peakRssMb": 369.58203125,
+        "avgRssMb": 362.4196068548387,
+        "samples": 31
+      },
+      "cpu": {
+        "totalMs": 30459.829,
+        "idleShare": 0.572062075594712,
+        "gcShare": 0.009171423779168294,
+        "areas": [
+          {
+            "area": "node_modules/@prisma/client",
+            "selfMs": 4875.891999999988,
+            "share": 0.3740639371975998
+          },
+          {
+            "area": "node internals",
+            "selfMs": 3898.152999999995,
+            "share": 0.29905470813927726
+          },
+          {
+            "area": "node_modules/pg",
+            "selfMs": 855.3679999999991,
+            "share": 0.06562128977279172
+          },
+          {
+            "area": "node_modules/pino",
+            "selfMs": 605.307999999999,
+            "share": 0.046437430053250746
+          },
+          {
+            "area": "native / program",
+            "selfMs": 602.8809999999996,
+            "share": 0.04625123782922726
+          },
+          {
+            "area": "garbage collector",
+            "selfMs": 279.36000000000007,
+            "share": 0.02143166860453877
+          },
+          {
+            "area": "node_modules/@prisma/adapter-pg",
+            "selfMs": 259.14700000000016,
+            "share": 0.01988098734199746
+          },
+          {
+            "area": "node_modules/fastify",
+            "selfMs": 227.66100000000023,
+            "share": 0.017465475036432934
+          },
+          {
+            "area": "node_modules/pg-protocol",
+            "selfMs": 180.3670000000002,
+            "share": 0.013837219971344671
+          },
+          {
+            "area": "other",
+            "selfMs": 173.72700000000012,
+            "share": 0.013327818913447554
+          }
+        ],
+        "top": [
+          {
+            "name": "writev",
+            "where": "(native)",
+            "selfMs": 1108.3849999999984,
+            "share": 0.08503200174055578
+          },
+          {
+            "name": "Hn",
+            "where": "node_modules/@prisma/client/runtime/client.js:11",
+            "selfMs": 672.8619999999987,
+            "share": 0.05161997208113951
+          },
+          {
+            "name": "(program)",
+            "where": "(native)",
+            "selfMs": 602.8809999999996,
+            "share": 0.04625123782922726
+          },
+          {
+            "name": "get",
+            "where": "node_modules/@prisma/client/runtime/client.js:10",
+            "selfMs": 470.4549999999998,
+            "share": 0.03609190883930513
+          },
+          {
+            "name": "runMicrotasks",
+            "where": "(native)",
+            "selfMs": 414.5859999999999,
+            "share": 0.03180580526947776
+          },
+          {
+            "name": "cloneQueryConfig",
+            "where": "node_modules/pg/lib/utils.js:171",
+            "selfMs": 377.43399999999986,
+            "share": 0.02895561429011126
+          },
+          {
+            "name": "getOwnPropertyDescriptor",
+            "where": "node_modules/@prisma/client/runtime/client.js:10",
+            "selfMs": 339.5590000000002,
+            "share": 0.026049956900374364
+          },
+          {
+            "name": "writeBuffer",
+            "where": "(native)",
+            "selfMs": 321.00399999999985,
+            "share": 0.024626472468253717
+          },
+          {
+            "name": "(anonymous)",
+            "where": "node_modules/@prisma/client/runtime/client.js:65",
+            "selfMs": 288.6120000000004,
+            "share": 0.02214145453641592
+          },
+          {
+            "name": "(garbage collector)",
+            "where": "(native)",
+            "selfMs": 279.36000000000007,
+            "share": 0.02143166860453877
+          },
+          {
+            "name": "writeString",
+            "where": "(native)",
+            "selfMs": 262.48900000000015,
+            "share": 0.020137375645535433
+          },
+          {
+            "name": "isoTime",
+            "where": "node_modules/pino/lib/time.js:9",
+            "selfMs": 243.43500000000023,
+            "share": 0.018675609417045744
+          },
+          {
+            "name": "(anonymous)",
+            "where": "(native)",
+            "selfMs": 205.70400000000015,
+            "share": 0.01578099927916683
+          },
+          {
+            "name": "addFields",
+            "where": "node_modules/pg/lib/result.js:82",
+            "selfMs": 198.67399999999998,
+            "share": 0.015241678580820926
+          },
+          {
+            "name": "(anonymous)",
+            "where": "node_modules/@prisma/client/runtime/client.js:99",
+            "selfMs": 177.39500000000004,
+            "share": 0.013609216967719627
+          }
+        ]
+      },
+      "eventLoopDelay": {
+        "p50": 1.000447,
+        "p90": 1.274879,
+        "p99": 1.667071,
+        "max": 4.960255
+      },
+      "database": {
+        "totalMs": 714.2517979999999,
+        "calls": 105686,
+        "top": [
+          {
+            "query": "INSERT INTO bookings (id, seat_id, user_id, status, expires_at, created_at, updated_at) VALUES (gen_random_uuid(), $1::uuid, $2, $6, $3, $4, $5) RETURNING id, seat_id AS \"seatId\", user_id AS \"userId\", status, expires_at AS \"expiresAt\", created_at AS \"createdAt\", updated_at AS \"updatedAt\"",
+            "calls": 4884,
+            "totalMs": 208.83654099999964,
+            "meanMs": 0.042759324529074494,
+            "rows": 4884
+          },
+          {
+            "query": "SELECT id FROM seats WHERE id = $1::uuid FOR UPDATE",
+            "calls": 15001,
+            "totalMs": 119.06551300000042,
+            "meanMs": 0.007937171721885156,
+            "rows": 15001
+          },
+          {
+            "query": "SELECT id, event_id AS \"eventId\", label FROM seats WHERE id = $1::uuid",
+            "calls": 15001,
+            "totalMs": 100.56079399999975,
+            "meanMs": 0.006703606026264895,
+            "rows": 15001
+          },
+          {
+            "query": "SELECT id, seat_id AS \"seatId\", user_id AS \"userId\", status, expires_at AS \"expiresAt\", created_at AS \"createdAt\", updated_at AS \"updatedAt\" FROM bookings WHERE seat_id = $1::uuid AND (status = $3 OR (status = $4 AND expires_at > $2)) LIMIT $5",
+            "calls": 15001,
+            "totalMs": 76.1650440000001,
+            "meanMs": 0.0050773311112592276,
+            "rows": 10117
+          },
+          {
+            "query": "UPDATE bookings SET status = $4, updated_at = $1 WHERE seat_id = $2::uuid AND status = $5 AND expires_at <= $3",
+            "calls": 15001,
+            "totalMs": 75.17320800000002,
+            "meanMs": 0.005011213119125391,
+            "rows": 0
+          },
+          {
+            "query": "UPDATE bookings SET status = $4, updated_at = $1 WHERE id = $2::uuid AND (status = $5 OR (status = $6 AND expires_at > $3)) RETURNING id, seat_id AS \"seatId\", user_id AS \"userId\", status, expires_at AS \"expiresAt\", created_at AS \"createdAt\", updated_at AS \"updatedAt\"",
+            "calls": 2951,
+            "totalMs": 70.00039100000008,
+            "meanMs": 0.023720905116909524,
+            "rows": 2951
+          },
+          {
+            "query": "SELECT id, seat_id AS \"seatId\", user_id AS \"userId\", status, expires_at AS \"expiresAt\", created_at AS \"createdAt\", updated_at AS \"updatedAt\" FROM bookings WHERE id = $1::uuid",
+            "calls": 2951,
+            "totalMs": 27.558541000000016,
+            "meanMs": 0.00933871263978313,
+            "rows": 2951
+          },
+          {
+            "query": "SELECT 1 FROM ONLY \"public\".\"seats\" x WHERE \"id\" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x",
+            "calls": 4884,
+            "totalMs": 23.675710999999986,
+            "meanMs": 0.004847606674856677,
+            "rows": 4884
+          }
+        ]
+      },
+      "databaseBusy": 0.02344884432042022
+    },
+    "L3": {
+      "rate": 500,
+      "load": {
+        "latency": {
+          "cancel": {
+            "p50": 0.959747,
+            "p95": 1.4023568999999994,
+            "p99": 2.5825288199999945,
+            "avg": 1.0441822390676427,
+            "max": 13.716849
+          },
+          "all": {
+            "p50": 1.715229,
+            "p95": 2.4423098,
+            "p99": 5.069012270000001,
+            "avg": 1.5781797983406851,
+            "max": 31.304182
+          },
+          "hold": {
+            "p50": 1.917094,
+            "p95": 2.964125,
+            "p99": 5.848295,
+            "avg": 2.1050197033531126,
+            "max": 21.877381
+          }
+        },
+        "requestsPerSecond": 994.2485766250215,
+        "failedRate": 0,
+        "droppedIterations": 0
+      },
+      "process": {
+        "wallSeconds": 30.552,
+        "cpuUserSeconds": 20.33,
+        "cpuSystemSeconds": 3.89,
+        "cpuPercentOfOneCore": 79.27467923540193,
+        "peakRssMb": 373.84375,
+        "avgRssMb": 370.5515372983871,
+        "samples": 31
+      },
+      "cpu": {
+        "totalMs": 30551.487,
+        "idleShare": 0.3947435029921784,
+        "gcShare": 0.011777659136525826,
+        "areas": [
+          {
+            "area": "node_modules/@prisma/client",
+            "selfMs": 7051.474999999963,
+            "share": 0.38133630796356566
+          },
+          {
+            "area": "node internals",
+            "selfMs": 5583.0040000000035,
+            "share": 0.30192294983756324
+          },
+          {
+            "area": "node_modules/pg",
+            "selfMs": 1152.8189999999997,
+            "share": 0.06234323190683538
+          },
+          {
+            "area": "node_modules/pino",
+            "selfMs": 936.2419999999981,
+            "share": 0.05063097687227506
+          },
+          {
+            "area": "native / program",
+            "selfMs": 739.6609999999995,
+            "share": 0.040000084363149585
+          },
+          {
+            "area": "node_modules/fastify",
+            "selfMs": 466.517,
+            "share": 0.025228745813073106
+          },
+          {
+            "area": "node_modules/@prisma/adapter-pg",
+            "selfMs": 380.80399999999975,
+            "share": 0.020593477452271802
+          },
+          {
+            "area": "garbage collector",
+            "selfMs": 359.825,
+            "share": 0.019458955326792014
+          },
+          {
+            "area": "node_modules/pg-protocol",
+            "selfMs": 313.475,
+            "share": 0.01695239636230425
+          },
+          {
+            "area": "node_modules/@nestjs/common",
+            "selfMs": 257.2170000000001,
+            "share": 0.013910023239884566
+          }
+        ],
+        "top": [
+          {
+            "name": "writev",
+            "where": "(native)",
+            "selfMs": 1696.7519999999981,
+            "share": 0.09175855309843665
+          },
+          {
+            "name": "Hn",
+            "where": "node_modules/@prisma/client/runtime/client.js:11",
+            "selfMs": 1156.6119999999994,
+            "share": 0.0625483533340695
+          },
+          {
+            "name": "(program)",
+            "where": "(native)",
+            "selfMs": 739.6609999999995,
+            "share": 0.040000084363149585
+          },
+          {
+            "name": "runMicrotasks",
+            "where": "(native)",
+            "selfMs": 643.4699999999987,
+            "share": 0.03479817684744204
+          },
+          {
+            "name": "get",
+            "where": "node_modules/@prisma/client/runtime/client.js:10",
+            "selfMs": 597.7469999999996,
+            "share": 0.03232552537962604
+          },
+          {
+            "name": "cloneQueryConfig",
+            "where": "node_modules/pg/lib/utils.js:171",
+            "selfMs": 444.6390000000001,
+            "share": 0.02404560671868124
+          },
+          {
+            "name": "getOwnPropertyDescriptor",
+            "where": "node_modules/@prisma/client/runtime/client.js:10",
+            "selfMs": 435.9380000000001,
+            "share": 0.02357506584381591
+          },
+          {
+            "name": "(anonymous)",
+            "where": "node_modules/@prisma/client/runtime/client.js:65",
+            "selfMs": 423.79400000000004,
+            "share": 0.022918331171437493
+          },
+          {
+            "name": "isoTime",
+            "where": "node_modules/pino/lib/time.js:9",
+            "selfMs": 402.45400000000024,
+            "share": 0.02176428654787399
+          },
+          {
+            "name": "writeString",
+            "where": "(native)",
+            "selfMs": 382.19200000000023,
+            "share": 0.020668539023851313
+          },
+          {
+            "name": "(garbage collector)",
+            "where": "(native)",
+            "selfMs": 359.825,
+            "share": 0.019458955326792014
+          },
+          {
+            "name": "(anonymous)",
+            "where": "(native)",
+            "selfMs": 333.16799999999995,
+            "share": 0.0180173729682947
+          },
+          {
+            "name": "addFields",
+            "where": "node_modules/pg/lib/result.js:82",
+            "selfMs": 316.0610000000003,
+            "share": 0.017092244506471805
+          },
+          {
+            "name": "writeBuffer",
+            "where": "(native)",
+            "selfMs": 306.41299999999995,
+            "share": 0.016570490873475497
+          },
+          {
+            "name": "(anonymous)",
+            "where": "node_modules/@prisma/client/runtime/client.js:99",
+            "selfMs": 293.97600000000006,
+            "share": 0.015897911071073467
+          }
+        ]
+      },
+      "eventLoopDelay": {
+        "p50": 1.001983,
+        "p90": 1.121279,
+        "p99": 1.329151,
+        "max": 5.865471
+      },
+      "database": {
+        "totalMs": 1569.0871640000025,
+        "calls": 149564,
+        "top": [
+          {
+            "query": "INSERT INTO bookings (id, seat_id, user_id, status, expires_at, created_at, updated_at) VALUES (gen_random_uuid(), $1::uuid, $2, $6, $3, $4, $5) RETURNING id, seat_id AS \"seatId\", user_id AS \"userId\", status, expires_at AS \"expiresAt\", created_at AS \"createdAt\", updated_at AS \"updatedAt\"",
+            "calls": 14887,
+            "totalMs": 584.6884340000006,
+            "meanMs": 0.03927510136360559,
+            "rows": 14887
+          },
+          {
+            "query": "UPDATE bookings SET status = $4, updated_at = $1 WHERE id = $2::uuid AND (status = $5 OR (status = $6 AND expires_at > $3)) RETURNING id, seat_id AS \"seatId\", user_id AS \"userId\", status, expires_at AS \"expiresAt\", created_at AS \"createdAt\", updated_at AS \"updatedAt\"",
+            "calls": 14887,
+            "totalMs": 344.6880490000011,
+            "meanMs": 0.02315362725868206,
+            "rows": 14887
+          },
+          {
+            "query": "SELECT id FROM seats WHERE id = $1::uuid FOR UPDATE",
+            "calls": 15001,
+            "totalMs": 194.97614699999966,
+            "meanMs": 0.012997543297113522,
+            "rows": 15001
+          },
+          {
+            "query": "SELECT id, seat_id AS \"seatId\", user_id AS \"userId\", status, expires_at AS \"expiresAt\", created_at AS \"createdAt\", updated_at AS \"updatedAt\" FROM bookings WHERE id = $1::uuid",
+            "calls": 14887,
+            "totalMs": 126.74820599999991,
+            "meanMs": 0.008514019345737877,
+            "rows": 14887
+          },
+          {
+            "query": "SELECT id, event_id AS \"eventId\", label FROM seats WHERE id = $1::uuid",
+            "calls": 15001,
+            "totalMs": 92.55815400000058,
+            "meanMs": 0.00617013225784946,
+            "rows": 15001
+          },
+          {
+            "query": "UPDATE bookings SET status = $4, updated_at = $1 WHERE seat_id = $2::uuid AND status = $5 AND expires_at <= $3",
+            "calls": 15001,
+            "totalMs": 88.05335000000062,
+            "meanMs": 0.005869832011199228,
+            "rows": 0
+          },
+          {
+            "query": "SELECT 1 FROM ONLY \"public\".\"seats\" x WHERE \"id\" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x",
+            "calls": 14887,
+            "totalMs": 70.60853399999993,
+            "meanMs": 0.004742965943440539,
+            "rows": 14887
+          },
+          {
+            "query": "SELECT id, seat_id AS \"seatId\", user_id AS \"userId\", status, expires_at AS \"expiresAt\", created_at AS \"createdAt\", updated_at AS \"updatedAt\" FROM bookings WHERE seat_id = $1::uuid AND (status = $3 OR (status = $4 AND expires_at > $2)) LIMIT $5",
+            "calls": 15001,
+            "totalMs": 53.213644000000016,
+            "meanMs": 0.00354733977734816,
+            "rows": 114
+          }
+        ]
+      },
+      "databaseBusy": 0.05135791974338841
+    }
+  }
+}

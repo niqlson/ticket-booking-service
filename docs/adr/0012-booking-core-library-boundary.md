@@ -26,7 +26,7 @@ Chosen option: **1, a workspace package**, because it has a real package boundar
 
 What is in the library:
 
-- `BookingService`: the rules F1 to F5 over the ports.
+- `BookingService`: the rules F1 to F5 over the ports, including the row and number order of the seat map (the sort that was the measured hot spot).
 - The types (`Booking`, `HoldInput`, `HoldOutcome`, `Seat`, `SeatAvailability`) and the business errors (`DomainError` and its subclasses).
 - The ports: `BookingStore`, `SeatCatalog`, `Clock`, `UserContext`, `BookingLogger`.
 

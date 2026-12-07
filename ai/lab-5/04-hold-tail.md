@@ -24,6 +24,7 @@ What was found: the latency is bimodal (90% of holds 1–3 ms, 8% at 11–12 ms,
 Commits:
 - `7e9e97d` `perf(bookings): make the atomic hold one database call`: the six round trips of the hold became one SQL function (`hold_seat`). L1 hold p50 2.65 to 1.62 ms; the p95 stayed. Made without asking; reverted (see feedback).
 - `49f8af4` `docs(lab-5): explain the L1 hold tail and correct the sort claim`: report section 8 and the diagnostic runs under `docs/lab-5/runs/diag/`.
+- `eaa5d73` `Revert "perf(bookings): make the atomic hold one database call"` and `bbbc7e4` `docs(lab-5): record the reverted one-call hold and the open hold tail`: after the feedback below.
 
 Left open for the author at that point: `SET LOCAL synchronous_commit = off` in the hold.
 

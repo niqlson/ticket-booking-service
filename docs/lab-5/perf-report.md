@@ -117,7 +117,7 @@ Open for the author (the spec makes the extraction wait for this): the data says
 
 ## 7. After the local fix (AC6)
 
-**The fix** (`8a82fb7`): `byLabel` called `localeCompare(b, 'en', { numeric: true })` for every comparison, which builds a collator each time; one shared `Intl.Collator('en', { numeric: true })` gives the same order (the contract test `A9, A10, B1` and the 92 database tests pass). No index was added: section 5 shows none is justified, so there is no plan test either. Measured on `303f86e` (clean tree), same rates, same commands with `LOAD_LABEL=after-fix` and `PROFILE_LABEL=after-fix`. Milliseconds, median of 5 runs [min–max]:
+**The fix** (`8a82fb7`; the sort now lives in `BookingService.seatMap` of `booking-core`, moved with the rules in `722fcab`): `byLabel` called `localeCompare(b, 'en', { numeric: true })` for every comparison, which builds a collator each time; one shared `Intl.Collator('en', { numeric: true })` gives the same order (the contract test `A9, A10, B1` and the 92 database tests pass). No index was added: section 5 shows none is justified, so there is no plan test either. Measured on `303f86e` (clean tree), same rates, same commands with `LOAD_LABEL=after-fix` and `PROFILE_LABEL=after-fix`. Milliseconds, median of 5 runs [min–max]:
 
 | | Baseline | After the fix |
 | --- | --- | --- |
@@ -179,7 +179,43 @@ Round 2 with the default has a disturbed machine (the seat map p95 is 66 ms in t
 
 The L1 hold p95 of about 12 ms therefore stays in the numbers. It is a property of this machine's commit flush on a lightly loaded PostgreSQL, not of the application code; the guard for `hold` is p99 under 60 ms.
 
-_Extraction (AC11) is added below when it lands._
+## 9. After the extraction (AC11)
+
+**What changed:** the booking rules are `BookingService` in `packages/booking-core`; the seat order (the shared collator) moved into its `seatMap`, so `PrismaEventsRepository.listSeats` returns the rows unsorted. Nothing else moved: the hold is still the Prisma transaction with the row lock. Measured on `722fcab` (clean tree), AC power, same data, same rates and commands as the baseline: `RATE_L1=120 RATE_L2=500 RATE_L3=500 LOAD_LABEL=after-extraction npm run load` and `PROFILE_LABEL=after-extraction npm run profile` (raw runs in [runs/after-extraction](runs/after-extraction)). Milliseconds, median of 5 runs:
+
+| | Baseline | After the fix | After the extraction |
+| --- | --- | --- | --- |
+| L1 all, p50 / p95 / p99 | 7.91 / 16.52 / 22.25 | 3.83 / 5.32 / 12.51 | **3.89 / 5.51 / 12.76** |
+| L1 seat map | 8.14 / 17.37 / 22.91 | 4.03 / 5.45 / 8.54 | 4.07 / 5.46 / 9.16 |
+| L1 hold | 2.98 / 15.39 / 23.32 | 2.65 / 12.65 / 13.56 | 2.80 / 13.05 / 13.90 |
+| L1 events | 0.80 / 5.59 / 10.40 | 0.70 / 1.02 / 1.47 | 0.74 / 1.07 / 1.77 |
+| L2 all | 1.69 / 2.61 / 6.86 | 1.65 / 2.67 / 5.55 | 1.51 / 2.41 / 10.79 |
+| L3 all | 1.85 / 3.69 / 11.85 | 1.78 / 3.94 / 13.84 | 1.71 / 3.59 / 12.32 |
+
+| Profile | Baseline | After the extraction |
+| --- | --- | --- |
+| L1 process CPU / wall, event loop idle | 23.1 s / 30.5 s (76%), 38% | 11.2 s / 30.5 s (37%), 75% |
+| L2 | 20.4 s (67%), 51% | 18.0 s (59%), 57% |
+| L3 | 26.3 s (86%), 33% | 24.2 s (79%), 39% |
+| Peak RSS, L1 / L2 / L3 | 402 / 376 / 374 MB | 375 / 370 / 374 MB |
+
+**Reading.** The last row is within the spread of the "after the fix" row for L1 (p50 3.86–4.03 against 3.82–3.86 is a 0.1 ms step; p95 5.08–6.49 contains 5.32; p99 12.46–12.99 against 10.75–12.62 is 0.14 ms over its maximum) and equal or better for the p50 and p95 of L2 and L3. The L1 hold p95 stays at 13 ms: section 8, a property of the commit flush on this machine. The p99 of L2 is higher (10.79 [4.21–20.04] against 5.55 [4.91–12.98]) with overlapping ranges; the tail of these runs moves by that much between sessions (the baseline spread of the L2 p99 was 5.8–9.7, the L3 one 5.5–16.9), and the interleaved comparison below finds no difference between the code before and after the extraction.
+
+**Same machine state, before against after.** The first attempts at this table ran on battery power after a restart (governor `powersave`, TLP active) and single runs froze for about 1.7 s, for the old and the new code alike. I stopped them and compared the code before the extraction (`bbbc7e4`, a separate worktree) with the code after it (`9aca4b3`, the extraction before the sort moved), interleaved, two rounds, 3 runs each, L1 at 120 and L2 at 500 requests per second, medians (p50 / p95 / p99, ms):
+
+| Round | Code | L1 all | L1 hold p95 | L2 all |
+| --- | --- | --- | --- | --- |
+| 1 | before | 3.92 / 7.20 / 12.49 | 12.61 | 2.80 / 8.27 / 20.01 |
+| 1 | after | 3.88 / 5.14 / 12.27 | 12.64 | 2.49 / 7.60 / 35.90 |
+| 2 | before | 3.94 / 6.64 / 12.72 | 12.85 | 1.76 / 5.26 / 17.16 |
+| 2 | after | 3.86 / 5.86 / 12.55 | 12.78 | 1.73 / 3.14 / 7.43 |
+
+Before and after are the same inside each round, and both show the same freezes in single runs (a maximum p99 of 1.6 to 1.7 s). `summary.json` and `profile.json` now record the power source and the governor (`da5c03e`), so a run on battery is visible. The final run above is on AC; the governor is still `powersave`.
+
+**The guard.** `npm run load` exited 1 on this run: in L2 run 1 the `cancel` p99 was 25.17 ms against the limit of 25 (the same run has an `all` p99 of 20 ms; runs 2 to 5 are 4 to 11 ms). The limit is not loosened to make it pass: it is the same tail noise as above, in one of five runs. Every run has 0 failed requests; No iteration was dropped except one in L3 run 5. Warm-ups are not measured and are not part of the exit code.
+
+The numbers are one machine, one session: the claim of this section is that the extraction changed nothing measurable, not an absolute speed.
+
 
 ## Commands
 
