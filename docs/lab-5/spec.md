@@ -32,7 +32,7 @@ F1–F5 from [Lab 1](../lab-1/spec.md), API from [Lab 2](../lab-2/spec.md), unch
 - [x] **AC9** The new dependency-cruiser rules pass in `npm run check`, each has a firing case in `test/dependency-rules.spec.ts`, and `audit.md` shows a deliberately broken import failing.
 - [x] **AC10** The unit tests move with the rules and keep 100% coverage of them; the HTTP behavior is unchanged (`npm test` and `npm run test:all` pass with no test edited to fit); `npm run mutation` passes its threshold on the moved code.
 - [x] **AC11** After the extraction `npm run load` and `npm run profile` run again; `perf-report.md` has a baseline / after-fix / after-extraction table, and the last row is within the baseline's spread or the difference is explained.
-- [ ] **AC12** Done gate: on the final commit both `npm run load` and `npm run profile` produce numbers; `npm run check` exits 0; the four CI jobs are green on the PR; after the author merges it, staging `/version` returns the merge SHA (green `deploy` run linked in `audit.md`).
+- [ ] **AC12** Done gate: on the final commit both `npm run load` and `npm run profile` produce numbers; `npm run check` exits 0; the four CI jobs are green on the PR; after the author merges it, staging `/version` returns the merge SHA (green `deploy` run linked in a PR comment).
 - [ ] **AC13** ADRs: 0012 the library boundary, 0013 the DI design, 0014 k6 and the measurement method. `audit.md` checks each bottleneck claim against the measured numbers, shows the library's independence, and lists the top-3. README, `checks.md` and `ARCHITECTURE.md` are updated.
 
 ## Non-goals

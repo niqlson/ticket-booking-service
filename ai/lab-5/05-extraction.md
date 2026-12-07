@@ -12,6 +12,8 @@ Extract the booking rules into `packages/booking-core` with ports and constructo
 
 > start again
 
+> Change ac12, deploy run should instead be linked in a pr comment. I will push and open pr myself.
+
 ## AI questions and my answers (verbatim)
 None in this step. One question was asked about the machine, not the design: the AI reported that the laptop was on battery (governor `powersave`, TLP active) and that single runs froze for about 1.7 s, and asked me to plug in the charger and close the heavy applications. My answer is the second message above.
 
@@ -32,7 +34,7 @@ To confirm at review:
 - The first final runs (on battery) were stopped; the extraction was compared with the old code in an interleaved run instead (report section 9), and the power source is now recorded.
 - AC10 says "no test edited to fit"; the one contract test edit is the sort moving, as you asked.
 - The revert commit `eaa5d73` has no `Co-Authored-By` trailer; history is not rewritten.
-- AC12 stays open: CI on the PR and staging `/version` after your merge.
+- AC12 stays open: CI on the PR and staging `/version` after your merge. At your request its wording changed: the green `deploy` run is linked in a PR comment, not in `audit.md`; you push and open the PR yourself.
 
 ## My feedback (verbatim)
 _Pending._

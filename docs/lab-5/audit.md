@@ -61,4 +61,4 @@ Also found while measuring: the first final runs were taken on battery power and
 | `npm run load` and `npm run profile` on the final commit produce numbers | Done on `722fcab`: [runs/after-extraction](runs/after-extraction) (load exit 1 on a tail threshold, see section 1; profile exit 0) |
 | `npm run check` exits 0 | Done; run again on the last commit |
 | The four CI jobs are green on the PR | Open: the PR is not opened yet |
-| After the author merges: staging `/version` returns the merge SHA, green `deploy` run linked here | Open: after the merge |
+| After the author merges: staging `/version` returns the merge SHA, green `deploy` run linked in a PR comment | Open: after the merge |
