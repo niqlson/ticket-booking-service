@@ -112,7 +112,7 @@ async function measure(scenario: string): Promise<ScenarioResult> {
 
 function print(env: Environment, data: RowCounts): void {
   console.log(
-    `\ncommit ${env.sha}${env.dirty ? ' (uncommitted changes)' : ''}, ${env.cpu} x${env.cores}, ${env.memoryGb} GB, ${env.postgres}`,
+    `\ncommit ${env.sha}${env.dirty ? ' (uncommitted changes)' : ''}, ${env.cpu} x${env.cores}, ${env.memoryGb} GB, ${env.postgres}, power: ${env.power}, governor: ${env.governor}`,
   );
   console.log(`data: ${JSON.stringify(data)}`);
   console.log(`${runs} runs of ${duration} after ${warmups} warm-up; median [min-max] in ms\n`);

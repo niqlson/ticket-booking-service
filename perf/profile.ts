@@ -121,7 +121,7 @@ async function waitForFile(file: string): Promise<void> {
 
 function print(): void {
   console.log(
-    `\ncommit ${environment.sha}${environment.dirty ? ' (uncommitted changes)' : ''}, ${environment.cpu} x${environment.cores}\n`,
+    `\ncommit ${environment.sha}${environment.dirty ? ' (uncommitted changes)' : ''}, ${environment.cpu} x${environment.cores}, power: ${environment.power}\n`,
   );
   for (const [scenario, r] of Object.entries(results)) {
     const all = r.load.latency.all;
