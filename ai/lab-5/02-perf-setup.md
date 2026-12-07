@@ -26,4 +26,4 @@ Design choices made without a question (to confirm at review):
 - The profiler is V8's CPU profiler started and stopped by an IPC message from a preload (`perf/lib/profiler-preload.ts`), not `node --cpu-prof` on the whole process: this keeps the warm-up run out of the profile. It is the same profiler; the spec's wording says `--cpu-prof`.
 
 ## My feedback (verbatim)
-_Pending._
+None.

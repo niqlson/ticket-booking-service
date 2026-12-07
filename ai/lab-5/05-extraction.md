@@ -6,16 +6,10 @@ Extract the booking rules into `packages/booking-core` with ports and constructo
 ## My input (verbatim)
 > Proceed with extraction after.
 
-(the end of the feedback in step 04), then, after the first final measurement had to be stopped:
-
-> I plugged it in. Please make sure seat sort would go into library's seatMap, rerun after.
-
-> start again
-
-> Change ac12, deploy run should instead be linked in a pr comment. I will push and open pr myself.
+(the end of my feedback in step 04.)
 
 ## AI questions and my answers (verbatim)
-None in this step. One question was asked about the machine, not the design: the AI reported that the laptop was on battery (governor `powersave`, TLP active) and that single runs froze for about 1.7 s, and asked me to plug in the charger and close the heavy applications. My answer is the second message above.
+None about the design. One question was about the machine, not the design: the AI reported that the laptop was on battery (governor `powersave`, TLP active) and that single runs froze for about 1.7 s, and asked me to plug in the charger and close the heavy applications. I answered with the first sentence of my first feedback message below ("I plugged it in.").
 
 ## AI result
 
@@ -37,4 +31,14 @@ To confirm at review:
 - AC12 stays open: CI on the PR and staging `/version` after your merge. At your request its wording changed: the green `deploy` run is linked in a PR comment, not in `audit.md`; you push and open the PR yourself.
 
 ## My feedback (verbatim)
-_Pending._
+> I plugged it in. Please make sure seat sort would go into library's seatMap, rerun after.
+
+Against AC7 and the choice of the weakest module: the seat sort, the measured hot spot, lived in `PrismaEventsRepository`, outside the library. Fix: moved into `BookingService.seatMap`, and the final `npm run load` and `npm run profile` were rerun, `722fcab` (the report section 9 and the audit, `2f68d2d`).
+
+> start again
+
+The first rerun was stopped and started again from scratch (nothing was written to the repository by the aborted one).
+
+> Change ac12, deploy run should instead be linked in a pr comment. I will push and open pr myself.
+
+Fix: AC12 and the done-gate row of `audit.md` now say the green `deploy` run is linked in a PR comment, `f1028ae`.
